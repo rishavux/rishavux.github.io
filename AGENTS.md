@@ -1,4 +1,4 @@
-# CLAUDE.md — Portfolio (v1)
+# CLAUDE.md — Portfolio
 
 Standing brief for this repository: what exists now and how we work. Update it with every change Rishav asks for.
 
@@ -13,20 +13,17 @@ Standing brief for this repository: what exists now and how we work. Update it w
 
 ## The vision
 
-A one-page portfolio to land a first full-time product design role. Live at https://rishavux.github.io, served by GitHub Pages from `main` of `rishavux/rishavux.github.io` (folder `Documents/rishavux.github.io`). Work here from now on. The old site is kept on the `old-site` branch. v1 was first built in `Documents/portfolio` (private repo `rishavux/new-portfolio`), which is now only the starting point. Show the work and let the work speak; the voice is stern and mature. The visual system (black core, gold accent, Libre Caslon Text + Inter, restrained and ordered) lives in `../presentation-system/DESIGN.md`, which is the source of truth for color, type and tone.
+Live at https://rishavux.github.io, served by GitHub Pages from `main` of `rishavux/rishavux.github.io` (folder `Documents/rishavux.github.io`). Since 2026-12-16 the live site is Rishav's **original site** again (restored from branch `old-site`), not the black-and-gold portfolio. The black-and-gold work is kept, not live: v1 at commit `8dfeee6` (and private repo `rishavux/new-portfolio`), the six-phase redesign on branch `design-improvements`, both in the Figma file below. Their visual system lives in `../presentation-system/DESIGN.md`.
 
 ## Files
 
 | File | What it holds |
 |---|---|
-| `index.html` | The whole page, top to bottom: header, hero, I. Selected Work, II. About, III. Contact, footer. |
-| `style.css` | Design tokens (copied from DESIGN.md) at the top, then layout. Breakpoints at 860px (stack columns) and 520px (phone). |
-| `script.js` | `SETTINGS` at the top, each overridable from the URL (`?showHeadshot=false`, `?showSkills=false`). |
-| `images/headshot.webp` | Formal headshot (black suit, gray background). |
-| `images/cover-ez-brow.png`, `images/cover-propertypixel.webp` | Project covers, copied from the old site (`case-study-thumbnail.png`, `pp-mobile-mockup.webp`). |
-| `Rishav-Gautam-Resume.pdf` | Résumé, linked from Contact. Copied from `Desktop/Resume 2026 New.pdf`; replace this file when the résumé changes. Note: it includes a phone number. |
-| `tools/figma-capture.py` | Builds the per-width HTML used to capture the site into Figma (see Figma). |
-| `tools/sync-preview.sh`, `tools/serve.py` | Preview. The browser pane can't read Documents, so `sync-preview.sh` mirrors this folder (`rishavux.github.io` now) to `~/.portfolio-preview/site` and `serve.py` serves it uncached on port 5176 (config "portfolio" in `Documents/.claude/launch.json`). Run the sync after every edit, then reload http://localhost:5176/. |
+| `index.html`, `style.css`, `script.js` | The original site, identical to branch `old-site` (its last commit, `d0cfa08`, includes the edits that were uncommitted on 2026-10-31). |
+| `images/` | The original site's 24 images (hero photo, profile, project covers and logos, about and travel photos). |
+| `Rishav-Gautam-Resume.pdf` | Résumé, kept at this address so links to it still work; the original site does not link it. Note: it includes a phone number. |
+| `tools/figma-capture.py` | Built for the black-and-gold pages (resolves their CSS for Figma); not tested on the original site. |
+| `tools/sync-preview.sh`, `tools/serve.py` | Preview. The browser pane can't read Documents, so `sync-preview.sh` mirrors this folder to `~/.portfolio-preview/site` and `serve.py` serves it uncached on port 5176 (config "portfolio" in `Documents/.claude/launch.json`). Run the sync after every edit, then reload http://localhost:5176/. |
 
 ## Figma
 
@@ -38,10 +35,7 @@ Page "Portfolio v2" (`9:2`) holds the redesigned site, captured 2026-10-31 after
 
 ## Page content
 
-- **Hero:** eyebrow "Product Designer | UX Strategy | AI Native"; name; intro "Design is my *sixth sense.*" (the gold word on the page); Based in San Francisco Bay Area; Open to Full-Time Product Design roles; headshot on the right (above the text on phones).
-- **I. Selected Work:** 01 EZ Brow & Beauty (Design Lead, 2026, Solo) → rishavux.github.io/ez-case-study; 02 PropertyPixel (UX Designer, 2026, Solo) → rishavux.github.io/pp-case-study. Each: cover, facts, Problem, What I did, link. No outcomes, by request. Problem / What I did copy drafted by Claude from the case studies; Rishav will edit.
-- **II. About:** "Born in Nepal. Raised in California." Double major, business problems with design as the medium. "Practice" skills line from the résumé (setting `showSkills`).
-- **III. Contact:** email, LinkedIn, GitHub, résumé PDF.
+The original site: a full-screen mountain photo with Rishav's round profile photo and name; the name docks into the top corner as you scroll (scroll is locked until the arrow button is pressed); a Projects panel with EZ Brow & Beauty and PropertyPixel cards linking to rishavux.github.io/ez-case-study and /pp-case-study; About and travel photos (the About nav link is hidden in the code). See the comments in `index.html`, `style.css` and `script.js` for details. The page content of the black-and-gold versions is described in this file at commit `8dfeee6` (v1) and on branch `design-improvements` (redesign).
 
 ## Current state
 
@@ -52,8 +46,12 @@ Page "Portfolio v2" (`9:2`) holds the redesigned site, captured 2026-10-31 after
 - 2026-10-31: Rishav approved; `design-improvements` merged into `main` and live at rishavux.github.io.
 - 2026-10-31: Redesign captured into Figma, page "Portfolio v2" (see Figma).
 - 2026-12-16: At Rishav's request the live site was restored to v1 as it was before the redesign (`index.html`, `style.css`, `script.js` from commit `8dfeee6`). The redesign is kept on branch `design-improvements` and in Figma page "Portfolio v2"; Figma page "Portfolio v1" matches the live site again.
+- 2026-12-16: At Rishav's request the live site was restored to the **original site** from branch `old-site` (page files and images identical to it). Removed the three images only the black-and-gold pages used (`headshot.webp`, `cover-ez-brow.png`, `cover-propertypixel.webp`; still in git history). Kept the résumé PDF, this file and `tools/`. Neither Figma page matches the live site now.
 
 ## Decisions
+
+The decisions below are about the black-and-gold portfolio, which is no longer live.
+
 
 - 2026-10-31: Base is black (ink/900). Everything else is tentative.
 - 2026-10-31: Projects: EZ Brow & Beauty and PropertyPixel only. No outcomes shown.
