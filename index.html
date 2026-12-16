@@ -9,29 +9,23 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
-  <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
-
-  <a class="skip-link" href="#top">Skip to content</a>
 
   <header class="site-header">
     <div class="wrap header-row">
       <a class="wordmark" href="#top">Rishav Gautam</a>
-      <!-- On phones the nav folds behind this button (script.js) -->
-      <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
-      <nav class="site-nav" id="site-nav" aria-label="Sections">
+      <nav class="site-nav" aria-label="Sections">
         <a href="#work">Work</a>
         <a href="#about">About</a>
         <a href="#contact">Contact</a>
-        <a href="Rishav-Gautam-Resume.pdf" target="_blank" rel="noopener">Résumé</a>
       </nav>
     </div>
   </header>
 
-  <main id="top" tabindex="-1">
+  <main id="top">
 
-    <!-- Hero: name, title line, intro, status. Headshot on the right, below the name on tablet and phone (hide with ?showHeadshot=false). -->
+    <!-- Hero: name, title line, intro, status. Headshot on the right (hide with ?showHeadshot=false). -->
     <section class="hero wrap">
       <div class="hero-text">
         <p class="eyebrow"><span>Product Designer</span> <span class="sep">|</span> <span>UX Strategy</span> <span class="sep">|</span> <span>AI Native</span></p>
@@ -39,7 +33,7 @@
         <p class="hero-intro">Design is my <em>sixth sense.</em></p>
         <dl class="hero-meta">
           <div><dt>Based in</dt><dd>San Francisco Bay Area</dd></div>
-          <div class="is-available"><dt>Open to</dt><dd>Full-Time Product Design roles</dd></div>
+          <div><dt>Open to</dt><dd>Full-Time Product Design roles</dd></div>
         </dl>
       </div>
       <figure class="hero-portrait" data-setting="showHeadshot">
@@ -55,7 +49,7 @@
       </header>
 
       <article class="project">
-        <a class="project-cover has-frame" href="https://rishavux.github.io/ez-case-study/" target="_blank" rel="noopener" aria-label="EZ Brow &amp; Beauty case study">
+        <a class="project-cover" href="https://rishavux.github.io/ez-case-study/" target="_blank" rel="noopener" aria-label="EZ Brow &amp; Beauty case study">
           <img src="images/cover-ez-brow.png" width="900" height="620" alt="EZ Brow &amp; Beauty mobile screens: services menu, home, and a facial detail card" loading="lazy" />
         </a>
         <div class="project-body">
@@ -77,7 +71,7 @@
         </div>
       </article>
 
-      <article class="project project--flip">
+      <article class="project">
         <a class="project-cover" href="https://rishavux.github.io/pp-case-study/" target="_blank" rel="noopener" aria-label="PropertyPixel case study">
           <img src="images/cover-propertypixel.webp" width="1600" height="875" alt="PropertyPixel studio on desktop, the marketing site on a laptop, and the mobile site" loading="lazy" />
         </a>
@@ -113,17 +107,7 @@
           <p>Double major in Communications and UX Design.</p>
           <p>I care about solving business problems, with design as the medium.</p>
           <dl class="about-facts" data-setting="showSkills">
-            <dt>Practice</dt>
-            <dd>
-              <ul class="skills">
-                <li>Figma</li>
-                <li>User Research</li>
-                <li>Design Systems</li>
-                <li>Branding &amp; Identity</li>
-                <li>Storytelling</li>
-                <li>AI Prototyping</li>
-              </ul>
-            </dd>
+            <div><dt>Practice</dt><dd>Figma, User Research, Design Systems, Branding &amp; Identity, Storytelling, AI Prototyping</dd></div>
           </dl>
         </div>
       </div>
@@ -136,11 +120,8 @@
         <h2 id="contact-title">Contact</h2>
       </header>
       <p class="contact-lead">Open to full-time product design roles.</p>
-      <div class="contact-primary">
-        <span class="contact-label">Email</span>
-        <a class="contact-email" href="mailto:rishav.ux@gmail.com">rishav.ux@gmail.com</a>
-      </div>
       <ul class="contact-list">
+        <li><span class="contact-label">Email</span><a href="mailto:rishav.ux@gmail.com">rishav.ux@gmail.com</a></li>
         <li><span class="contact-label">LinkedIn</span><a href="https://www.linkedin.com/in/rish510/" target="_blank" rel="noopener">linkedin.com/in/rish510</a></li>
         <li><span class="contact-label">GitHub</span><a href="https://github.com/rishavux" target="_blank" rel="noopener">github.com/rishavux</a></li>
         <li><span class="contact-label">Résumé</span><a href="Rishav-Gautam-Resume.pdf" target="_blank" rel="noopener">Download PDF</a></li>
@@ -153,7 +134,6 @@
     <div class="wrap footer-row">
       <span>© 2026 Rishav Gautam</span>
       <span>San Francisco Bay Area</span>
-      <a class="back-to-top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
     </div>
   </footer>
 
