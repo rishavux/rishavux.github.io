@@ -5,6 +5,9 @@
    migration hero's night sky. Type: Baloo 2 + Inter.
 ═══════════════════════════════════════════════════════════ */
 
+/* Registered as a length, so scripts read --dock-side in px however it is written. */
+@property --dock-side { syntax: '<length>'; inherits: true; initial-value: 24px; }
+
 :root {
   /* ── Page and ink ─────────────────────────────────────── */
   --page:        #FFFFFF;
@@ -18,6 +21,8 @@
   --sky-end:     #C3E0FA;   /* behind the mountains: still blue, so the snow stands out */
   --on-sky:      #141B45;   /* secondary text on it */
   --rim:         #FFFFFF;   /* the ring round the photo */
+  --nav-ink:     #FFFFFF;   /* the nav links and the menu button, white by day and by night (2026-12-20, Rishav) */
+  --lockup-ink:  #FFFFFF;   /* the name and title, white by day and by night (2026-12-20, Rishav) */
 
   /* ── Metals ───────────────────────────────────────────── */
   --gold:        #D4AF37;   /* fills and highlights only */
@@ -45,8 +50,8 @@
   --photo-dock:  66px;
   --name-dock:   27px;
   --title-dock:  13px;
-  --dock-top:    24px;      /* equal to --dock-side: the same margin above and beside */
-  --dock-side:   24px;
+  --dock-top:    24px;      /* the margin above the docked photo */
+  --dock-side:   clamp(24px, 4.5vw, 80px);   /* the page's side margin: the docked photo and name, the links, and the hero's edges all keep it (2026-12-20, Rishav; was 24px) */
   --dock-gap:    12px;      /* photo to name, docked */
 
   /* ── Nav bar (slides in as the lockup docks) ──────── */
@@ -124,13 +129,15 @@ a { color: inherit; text-decoration: none; }
   font-size: var(--name-rest);
   line-height: 1.05;
   letter-spacing: 0.02em;
-  color: var(--night);
+  color: var(--lockup-ink);
+  text-shadow: 0 1px 14px rgb(16 22 63 / 0.18);
   white-space: nowrap;
 }
 .lockup-title {
   font-weight: 500;
   font-size: var(--title-rest);
-  color: var(--on-sky);
+  color: var(--lockup-ink);
+  text-shadow: 0 1px 10px rgb(16 22 63 / 0.25);
   white-space: nowrap;
 }
 .is-docked .lockup { cursor: pointer; }
@@ -157,12 +164,12 @@ a { color: inherit; text-decoration: none; }
 .site-nav a {
   font-weight: 500;
   font-size: var(--nav-size);
-  color: var(--ink);
+  color: var(--nav-ink);
   padding: 10px 0;              /* a 44px tap height */
   background: linear-gradient(currentColor, currentColor) 0 calc(100% - 6px) / 0 1.5px no-repeat;
   transition: color 0.2s ease, background-size 0.25s ease;
 }
-.site-nav a:hover { color: var(--night); background-size: 100% 1.5px; }
+.site-nav a:hover { color: var(--nav-ink); background-size: 100% 1.5px; }
 /* The steady top: the same colour from the opening screen to the docked
    nav bar, so it never changes. The wash carries on from its lower edge. */
 .nav-bar {
@@ -188,7 +195,7 @@ a { color: inherit; text-decoration: none; }
   bottom: 0;
   left: 0;
   width: 100%;
-  --tall: clamp(118px, max(21.4vw, 23vh), min(44vh, 61vh - 215px));
+  --tall: clamp(118px, max(21.4vw, min(23vh, 32vw)), min(44vh, 61vh - 215px));   /* 32vw: never so tall that Annapurna South and II leave the sides (2026-12-20, Rishav) */
   --cut: max(0px, 21.4vw - var(--tall));
   height: var(--tall);   /* 21.4vw: the whole picture; the last keeps Machapuchare below the arrow */
   pointer-events: none;
@@ -234,19 +241,36 @@ a { color: inherit; text-decoration: none; }
   -webkit-mask: radial-gradient(circle calc(var(--orb) * 0.47) at 30% 40%, transparent 97%, #000 100%);
           mask: radial-gradient(circle calc(var(--orb) * 0.47) at 30% 40%, transparent 97%, #000 100%);
 }
-/* The switch itself: a clear round button that sits over whichever is up. */
+/* The switch: a faded glyph, with its words under it, where the missing sun or moon would stand
+   (daynight.js places it, and shrinks it into the nav bar on the scroll, where the words fade). */
 .day-night {
   position: fixed; left: 0; top: 0;
-  border: 0; border-radius: 50%;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 0 6px 4px;
+  border: 0; border-radius: 12px;
   background: none;
+  color: #FFFFFF;
+  font: 500 12px/1.2 var(--font-body);
+  letter-spacing: 0.04em;
   cursor: pointer;
   z-index: 11;
+  transform-origin: 50% var(--glyph-half);
+  opacity: 0;
+  transition: opacity 0.35s ease;
   -webkit-tap-highlight-color: transparent;
+  --glyph: clamp(34px, 3.6vw, 52px);
+  --glyph-half: calc(var(--glyph) / 2);
 }
-.day-night:focus-visible { outline: 2px solid var(--flag-blue); outline-offset: 3px; }
-.is-docked .orb::before { transform: scale(0.62); opacity: 0.7; }   /* clear of the first link */
-body:has(.day-night:hover) .orb::before { transform: scale(1.16); }
-body:has(.day-night:active) .orb::before { transform: scale(0.92); }
+.dn-glyph { width: var(--glyph); height: var(--glyph); fill: none; stroke: currentColor; stroke-width: 1.3; opacity: 0.5; transition: opacity 0.25s ease; }
+.dn-moon path, .dn-sun .dot { fill: currentColor; stroke: none; }
+.dn-label { opacity: 0.6; white-space: nowrap; transition: opacity 0.25s ease; }
+.day-night:hover .dn-glyph, .day-night:focus-visible .dn-glyph { opacity: 0.9; }
+.day-night:hover .dn-label, .day-night:focus-visible .dn-label { opacity: 0.95; }
+.day-night:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+.day-night[data-to="dark"] .dn-sun, .day-night[data-to="light"] .dn-moon { display: none; }   /* by day the moon's glyph, by night the sun's */
+.day-night.is-docked .dn-label { display: none; }
+.day-night.is-docked .dn-glyph { opacity: 0.8; }
+.day-night.is-docked:hover .dn-glyph { opacity: 1; }
 
 /* The words and lines change colour part-way through the sunset. */
 .lockup-name, .lockup-title, .menu-btn { transition: color 0.4s ease; }
@@ -324,7 +348,7 @@ body:has(.day-night:active) .orb::before { transform: scale(0.92); }
     height: 44px;
     border: 0;
     background: none;
-    color: var(--night);
+    color: var(--nav-ink);
     cursor: pointer;
     transform: translate(var(--nav-slide), -50%);
     opacity: 0;

@@ -5,6 +5,7 @@ import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const [url, out, dpr = '2'] = process.argv.slice(2);
+const H = 480;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20)
 const port = 9300 + Math.floor(Math.random() * 600), profile = mkdtempSync(join(tmpdir(), 'hero-'));
 const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -17,7 +18,7 @@ try {
   const send = (method, params = {}) => new Promise((r) => { const n = ++id; wait.set(n, r); sock.send(JSON.stringify({ id: n, method, params })); });
   const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails)); return r.result.result.value; };
   await send('Page.enable');
-  await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: 540, deviceScaleFactor: +dpr, mobile: false });
+  await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: H, deviceScaleFactor: +dpr, mobile: false });
   const load = async (address) => {
   await send('Page.navigate', { url: address });
   const ready = await run(`new Promise((done) => { const t0 = Date.now(); (function tick() {
@@ -66,26 +67,26 @@ try {
   await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   const ranges = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog'], all = [...ranges, 'water', 'night', 'bay', 'finish'];
   const settle = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
-  const size = (ratio) => send('Emulation.setDeviceMetricsOverride', { width: 1080, height: 540, deviceScaleFactor: ratio, mobile: false });
+  const size = (ratio) => send('Emulation.setDeviceMetricsOverride', { width: 1080, height: H, deviceScaleFactor: ratio, mobile: false });
   // ends the whole hero hides (behind Yosemite, in the middle's haze), softened so each layer can stand alone
   const fade = { diablo: 'linear-gradient(to right, #000 80%, transparent 92%)', fog: 'linear-gradient(to right, transparent 49%, #000 64%)' };
   const boxes = [];
   let total = 0;
   // saves what is showing, trimmed; x0: the banner x at the picture's left edge
   const snap = async (file, quality, x0 = 0, trim = true) => {
-    let box = [0, 0, 1080, 540];
+    let box = [0, 0, 1080, H];
     if (trim) {
       const png = (await send('Page.captureScreenshot', { format: 'png' })).result.data;
       box = await run(`(async () => { const i = new Image(); i.src = 'data:image/png;base64,${png}'; await i.decode();
-        const c = document.createElement('canvas'); c.width = 1080; c.height = 540; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 1080, 540);
-        const d = x.getImageData(0, 0, 1080, 540).data; let l = 1080, t = 540, r = 0, b = 0;
-        for (let y = 0; y < 540; y++) for (let X = 0; X < 1080; X++) if (d[(y * 1080 + X) * 4 + 3] > 1) { if (X < l) l = X; if (X > r) r = X; if (y < t) t = y; if (y > b) b = y; }
-        return [Math.max(0, l - 2), Math.max(0, t - 2), Math.min(1080, r + 3), Math.min(540, b + 3)]; })()`);
+        const c = document.createElement('canvas'); c.width = 1080; c.height = ${H}; const x = c.getContext('2d'); x.drawImage(i, 0, 0, 1080, ${H});
+        const d = x.getImageData(0, 0, 1080, ${H}).data; let l = 1080, t = ${H}, r = 0, b = 0;
+        for (let y = 0; y < ${H}; y++) for (let X = 0; X < 1080; X++) if (d[(y * 1080 + X) * 4 + 3] > 1) { if (X < l) l = X; if (X > r) r = X; if (y < t) t = y; if (y > b) b = y; }
+        return [Math.max(0, l - 2), Math.max(0, t - 2), Math.min(1080, r + 3), Math.min(${H}, b + 3)]; })()`);
     }
     const [l, t, r, b] = box, pct = (v, of) => +(v / of * 100).toFixed(3) + '%';
     const shot = await send('Page.captureScreenshot', { format: 'webp', quality, clip: { x: l, y: t, width: r - l, height: b - t, scale: 1 } });
     const buf = Buffer.from(shot.result.data, 'base64'); writeFileSync(join(out, `${file}.webp`), buf); total += buf.length;
-    boxes.push([file, `left:${pct(l + x0, 1080)};top:${pct(t, 540)};width:${pct(r - l, 1080)};height:${pct(b - t, 540)}`]);
+    boxes.push([file, `left:${pct(l + x0, 1080)};top:${pct(t, H)};width:${pct(r - l, 1080)};height:${pct(b - t, H)}`]);
     console.log(file, Math.round(buf.length / 1024) + ' KB', boxes.at(-1)[1]);
   };
   const mask = (css) => run(`document.getElementById('hero').style.maskImage = ${JSON.stringify(css || '')}; ${settle}`);

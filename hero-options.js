@@ -46,14 +46,17 @@ window.heroOptions = async ({ which, play, ease, jump }) => {
   });
   await Promise.all(loads);
 
-  /* ── The frame: 2:1, under the header ── */
+  /* ── The frame, under the header: as wide as the hero (2.25:1 since 2026-12-20, with the top of its sky left off; was 2:1) ── */
+  const RATIO = 1080 / 480;
   let F = {}, M = {};   // the frame; the mist
   function layout() {
     const px = (v) => { const d = document.createElement('div'); d.style.cssText = `position:fixed;height:${v}`; document.body.append(d); const h = d.offsetHeight; d.remove(); return h; };
-    const side = Math.max(16, px('var(--dock-side)')), top = px('var(--nav-rule-top)');
-    const room = innerHeight - top - side, w = Math.min(innerWidth - 2 * side, 2 * room, 1440), h = w / 2;
+    const side = Math.max(16, px('var(--dock-side)')), gap = px('var(--dock-top)'), top = px('var(--nav-rule-top)');
+    // edge to edge between the page's side margins, the same as the docked name and the links (2026-12-20, Rishav; tried 80% of it,
+    // too narrow), and just under the nav bar; a short window makes it narrower instead, centred
+    const room = innerHeight - top - 2 * gap, w = Math.min(innerWidth - 2 * side, RATIO * room), h = w / RATIO;
     F = { w, h };
-    stage.style.left = `${(innerWidth - w) / 2}px`; stage.style.top = `${top + (room - h) / 2}px`; stage.style.width = `${w}px`; stage.style.height = `${h}px`;
+    stage.style.left = `${(innerWidth - w) / 2}px`; stage.style.top = `${top + gap}px`; stage.style.width = `${w}px`; stage.style.height = `${h}px`;
     M = { w: Math.max(innerWidth * 1.1, 760), range: range.offsetHeight };
     mist.forEach((el) => { el.style.width = `${M.w}px`; el.style.height = `${M.w / 6}px`; });
   }

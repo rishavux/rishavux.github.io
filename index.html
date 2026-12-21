@@ -56,7 +56,13 @@
     </div>
   </div>
 
-  <button type="button" class="day-night" id="day-night" role="switch" aria-checked="false" aria-label="Dark mode"></button>
+  <!-- Dark mode: a faded glyph where the missing one would be, the moon's on the left by day ("Dark mode"),
+       the sun's on the right by night ("Light mode"). On the scroll it shrinks into the nav bar (daynight.js). -->
+  <button type="button" class="day-night" id="day-night">
+    <svg class="dn-glyph dn-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.6 3.4A7 7 0 1 0 12.6 16.6A5.4 5.4 0 0 1 12.6 3.4Z"/></svg>
+    <svg class="dn-glyph dn-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><circle class="dot" cx="10" cy="10" r="1.6"/></svg>
+    <span class="dn-label">Dark mode</span>
+  </button>
 
   <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, UI / UX Designer">
     <img class="lockup-photo" src="images/profile.jpg" alt="" width="1000" height="1000" />
