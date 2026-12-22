@@ -1,13 +1,31 @@
 // Renders the migration hero (terrain.html) into see-through picture layers for the portfolio.
-// Usage: node render-hero-layers.mjs <hero url> <out folder> [pixel ratio]
+// Usage: node render-hero-layers.mjs <hero url> <out folder> [pixel ratio]   (2 into images/hero, 1 into images/hero/small for phones)
+//        node render-hero-layers.mjs <hero url> images/hero <1|2|3> land   (the finished hero without its sky, sun, moon and stars: land-1080, -2160, -3240.webp)
+//        node render-hero-layers.mjs <hero url> images/hero 1 ambient   (ambient.json: the pieces the page draws and moves itself, as SVG, placed like the
+//        layers; the finished hero is drawn without them. The pyre (glow, smoke, platform, flames, wood, sparks), the Bay Bridge's
+//        lanes and the ferry.) Since 2026-12-21 the layers and land are rendered with the ferry left out, which
+//        the page sails itself: give them <hero url>?ferry.hidden=1; the ambient export needs the plain url.
+//        node render-hero-layers.mjs <hero url>?ferry.hidden=1 <out folder> <2|1> context   (run after the layers, into the same folder: the
+//        landmarks again, made in context. Rishav 2026-12-21: the lights, shadows, reflections and the middle's haze settled late and
+//        awkwardly, at the very end, when the finished hero came in. Each layer is rendered alone, with the others hidden, so the water
+//        had no reflection of the city in it, Kathmandu no lamps nor fire on the river (the finished hero brought them), and the haze
+//        over the landmarks came out differently. Now the landmarks (Twin Peaks, the city, Swayambhu, Kathmandu: they come in together,
+//        last) are what the finished hero is over the layers under them, as the page will stack them, after compression: they bring
+//        their reflections, their lights and the haze over them, and stacked, all of it is the finished hero (nothing left to change at
+//        the end). The layers before them are kept as they are: made in context, each showed things to come before they came (the
+//        lamps' light on the hills, a roof's shadow on the water). The haze goes under the landmarks now (hero-options.js). Same pixel
+//        ratio as the layers; the screen as land is made, without the graphics card.)
+// The sky, sun, moon and stars are drawn by the page itself (hero-sky.js, hero-options.js).
 import { spawn } from 'node:child_process';
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const [url, out, dpr = '2'] = process.argv.slice(2);
+const [url, out, dpr = '2', want, quality = 86] = process.argv.slice(2);   // (quality: the landmarks', made in context)
+mkdirSync(out, { recursive: true });
 const H = 480;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20)
 const port = 9300 + Math.floor(Math.random() * 600), profile = mkdtempSync(join(tmpdir(), 'hero-'));
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--disable-gpu', '--hide-scrollbars', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+// (the whole landscape is drawn without the graphics card, which runs out of room at 3x and silently leaves Alcatraz, the ferry and the shore out)
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', ...(want === 'land' || want === 'context' ? ['--disable-gpu'] : []), '--hide-scrollbars', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   let ws;
@@ -23,9 +41,10 @@ try {
   await send('Page.navigate', { url: address });
   const ready = await run(`new Promise((done) => { const t0 = Date.now(); (function tick() {
     const h = document.getElementById('hero');
-    if (window.RELIGHT_REPORT && h && !h.classList.contains('is-building') && document.getElementById('sf-skyline-baked') && !document.getElementById('sf-skyline')) done('ready');
+    if (window.RELIGHT_REPORT && h && !h.classList.contains('is-building')) done('ready');
     else if (Date.now() - t0 > 60000) done('timed out'); else setTimeout(tick, 100); })(); })`);
   console.log(ready); if (ready !== 'ready') throw new Error('the hero never finished drawing');
+  await sleep(1000);   // the last paint
   console.log(await run(`(() => {
     document.head.insertAdjacentHTML('beforeend', '<style>html,body{margin:0!important;padding:0!important;overflow:hidden;background:transparent!important}.hero{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important}.hero .scene,.hero .baked{transition:none!important}</style>');
     const own = { annapurna: 'annapurna', shasta: 'shasta', 'tunnel-view': 'yosemite', 'diablo-back-haze': 'diablo', diablo: 'diablo', fog: 'fog', 'fog-veil': 'fog', water: 'water' };
@@ -36,7 +55,7 @@ try {
     for (const el of document.querySelectorAll('#hero > *')) {
       if (el.id === 'scene' || el.tagName === 'SCRIPT') continue;
       const key = el.id || [...el.classList].find((c) => c !== 'layer');
-      add(el, heavens.includes(key) ? 'heavens' : night.includes(key) ? 'night' : 'none');
+      add(el, heavens.includes(key) ? 'heavens' : key === 'sky' || key === 'sky-depth' ? 'sky' : night.includes(key) ? 'night' : 'none');
     }
     const place = (el, side) => {
       const id = el.id || '';
@@ -49,27 +68,30 @@ try {
         }
         return;
       }
-      add(el, own[id] || (el.tagName === 'use' ? 'fog' : night.includes(id) ? 'night' : side ? (side === 'night' ? 'night' : 'bay') : 'finish'));
+      add(el, id === 'middle-haze' ? 'haze' : own[id] || (id === 'swayambhunath' ? 'swayambhu' : el.tagName === 'use' ? 'fog' : night.includes(id) ? 'night' : side ? (side === 'night' ? 'night' : 'bay') : 'finish'));
     };
-    for (const top of document.getElementById('world').children) {
-      if (top.id !== 'lit-world') { place(top, null); continue; }
-      for (const g of top.children) {
-        const side = g.classList.contains('side-night') ? 'night' : g.classList.contains('side-day') ? 'day' : null;
-        if (side) [...g.children].forEach((c) => place(c, side)); else place(g, null);
-      }
-    }
+    // (groups that only carry a filter, a mask or a side's scale are walked through; their children are the pieces)
+    const wrapper = (el) => ['vivid-world', 'lit-world', 'water-gap-wrap', 'east-melt-wrap'].includes(el.id) || el.id.endsWith('-light') || el.classList.contains('side-night') || el.classList.contains('side-day');
+    const walk = (el, side) => {
+      // Twin Peaks with its tower rises by itself; the low blocks at its foot come with the city
+      if (el.id === 'twin-peaks') return [...el.children].forEach((c) => add(c, c.id === 'south-blocks' ? 'bay' : 'peaks'));
+      if (!wrapper(el)) return el.querySelector(':scope > #pacific') ? add(el, 'water') : el.id === 'swayambhunath-cut' ? add(el, 'swayambhu') : place(el, side);
+      const s = el.classList.contains('side-night') ? 'night' : el.classList.contains('side-day') ? 'day' : side;
+      [...el.children].forEach((c) => walk(c, s));
+    };
+    [...document.getElementById('world').children].forEach((c) => walk(c, null));
+    window.parts = parts;
     window.only = (layers) => parts.forEach(([el, l]) => { el.style.display = layers.includes(l) ? '' : 'none'; });
     return parts.map(([el, l]) => l + ': ' + (el.id || el.className.baseVal || el.className || el.tagName)).join('\\n');
   })()`));
   };
   await load(url);
-  writeFileSync(join(out, '..', 'sky.txt'), await run(`document.getElementById('sky').style.background`));
   await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
-  const ranges = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog'], all = [...ranges, 'water', 'night', 'bay', 'finish'];
+  const ranges = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog'];
   const settle = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
   const size = (ratio) => send('Emulation.setDeviceMetricsOverride', { width: 1080, height: H, deviceScaleFactor: ratio, mobile: false });
-  // ends the whole hero hides (behind Yosemite, in the middle's haze), softened so each layer can stand alone
-  const fade = { diablo: 'linear-gradient(to right, #000 80%, transparent 92%)', fog: 'linear-gradient(to right, transparent 49%, #000 64%)' };
+  // ends the whole hero hides (behind Yosemite, in the middle's haze, behind Boudhanath), softened so each layer can stand alone
+  const fade = { diablo: 'linear-gradient(to right, #000 80%, transparent 92%)', fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: 'linear-gradient(to right, #000 27%, transparent 34%)' };
   const boxes = [];
   let total = 0;
   // saves what is showing, trimmed; x0: the banner x at the picture's left edge
@@ -90,12 +112,223 @@ try {
     console.log(file, Math.round(buf.length / 1024) + ' KB', boxes.at(-1)[1]);
   };
   const mask = (css) => run(`document.getElementById('hero').style.maskImage = ${JSON.stringify(css || '')}; ${settle}`);
-  for (const [name, layers] of [['heavens', ['heavens']], ...['water', 'night', 'bay', ...ranges].map((n) => [n, [n]]), ['scene', all]]) {
-    await run(`only(${JSON.stringify(layers)})`);
+  if (want === 'ambient') {
+    const pieces = await run(`(() => {
+      const L = document.getElementById('pyre-layer'), g = L.querySelector(':scope > g'), inv = L.getScreenCTM().inverse();
+      const pct = (v, of) => +(v / of * 100).toFixed(3) + '%', n = (v) => +v.toFixed(2);
+      const defsFor = (markup) => [...new Set([...markup.matchAll(/url\\(#([^)]+)\\)/g)].map((m) => m[1]))].map((id) => L.querySelector('#' + CSS.escape(id))?.outerHTML || '').join('');
+      const piece = (els, markup, pad) => {
+        let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+        for (const e of els) { const q = e.getBoundingClientRect(); if (!q.width && !q.height) continue; l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
+        l -= pad; t -= pad; r += pad; b += pad;
+        const at = (x, y) => { const p = L.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(inv); }, a = at(l, t), c = at(r, b);
+        // (inside every group it sits in, each with its own transform, up to the layer)
+        let svg = markup; for (let a = els[0].parentNode; a && a !== L; a = a.parentNode) svg = '<g transform="' + (a.getAttribute('transform') || '') + '">' + svg + '</g>';
+        return { box: 'left:' + pct(l, 1080) + ';top:' + pct(t, ${H}) + ';width:' + pct(r - l, 1080) + ';height:' + pct(b - t, ${H}), viewBox: [a.x, a.y, c.x - a.x, c.y - a.y].map(n).join(' '), svg: '<defs>' + defsFor(svg) + '</defs>' + svg };
+      };
+      const glow = g.querySelector('[data-part=glow]'), smoke = g.querySelector('[data-part=smoke]'), sparks = [...g.querySelectorAll('[data-part=spark]')];
+      // the fire in three: what is behind the flames (the platform, the fire's own light), the flames, and what is in front of them (the wood)
+      const flames = [...g.querySelectorAll('[data-part=flame]')], kids = [...flames[0].parentNode.children];
+      const first = kids.indexOf(flames[0]), last = kids.indexOf(flames.at(-1)), plain = (e) => !e.hasAttribute('data-part');
+      const base = kids.slice(0, first).filter(plain), front = kids.slice(last + 1).filter(plain);
+      const html = (list) => list.map((e) => e.outerHTML).join('');
+      const traffic = (() => {
+        // the Bay Bridge's lanes, for the tiny cars: where a car is (in % of the picture), how big (perspective), and where the
+        // towers' solid parts (the near legs, the top boxes) stand in front of the road, hiding it
+        const R = window.BAY_ROAD; if (!R) return null;
+        const svg = R.g.ownerSVGElement, ctm = R.g.getScreenCTM(), k = Math.hypot(ctm.a, ctm.b);
+        const cap = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(ctm); };
+        const kids = [...R.g.children], mark = kids.findIndex((e) => e.getAttribute('data-part') === 'over-road');
+        const solid = kids.slice(mark + 1).flatMap((e) => [e, ...e.querySelectorAll('*')]).filter((e) => {
+          if (!e.isPointInFill || !e.getAttribute('fill') || e.getAttribute('fill') === 'none' || +(e.getAttribute('opacity') ?? 1) < 0.8) return false;
+          const b = e.getBBox(); return b.width * b.height > 20;
+        });
+        const behind = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return solid.some((e) => e.isPointInFill(p)); };
+        const span = R.end - R.start, h = R.top + 0.4, wMax = R.w(R.end);
+        const a0 = R.at(R.end, 0, h), a1 = R.at(R.end - 1, 0, h), c0 = cap(...a0), c1 = cap(...a1), b1 = cap(...R.at(R.end, 1, h));
+        const car = { len: +(4.6 * Math.hypot(c0.x - c1.x, c0.y - c1.y) / 1080 * 100).toFixed(4), wid: +(1.9 * Math.hypot(b1.x - c0.x, b1.y - c0.y) / 1080 * 100).toFixed(4), angle: +(Math.atan2(c0.y - c1.y, c0.x - c1.x) * 180 / Math.PI).toFixed(2), across: +(Math.atan2(b1.y - c0.y, b1.x - c0.x) * 180 / Math.PI).toFixed(2) };   // (its length along the road, its width across it, and those two directions on the picture)
+        const lanes = [-7.4, -3.1, 3.1, 7.4].map((v) => {
+          const away = v > 0;   // (these head off toward San Francisco)
+          // where the lane is hidden: dense samples, then the edges of each hidden stretch
+          const hid = [];
+          for (let i = 0, was = false, from = 0; i <= 600; i++) {
+            const u = R.start + (span * i) / 600, now = behind(...R.at(u, v, h));
+            if (now && !was) from = u; if (!now && was && u - from > 5) hid.push([from, u]); was = now;
+          }
+          const fade = 5, far = R.start + span * 0.04, us = new Set();
+          for (let i = 0; i <= 20; i++) us.add(R.start + (span * i) / 20);
+          hid.forEach(([a, b]) => [a - fade, a, b, b + fade].forEach((u) => us.add(Math.min(R.end, Math.max(R.start, u)))));
+          us.add(far);
+          const shown = (u) => Math.min(1, (u - R.start) / (far - R.start), ...hid.map(([a, b]) => (u <= a - fade || u >= b + fade) ? 1 : u < a ? (a - u) / fade : u > b ? (u - b) / fade : 0));
+          const keys = [...us].sort((x, y) => x - y).map((u) => { const c = cap(...R.at(u, v, h)); return [+((away ? R.end - u : u - R.start) / span).toFixed(4), +(c.x / 1080 * 100).toFixed(3), +(c.y / ${H} * 100).toFixed(3), +(R.w(u) / wMax).toFixed(3), +shown(u).toFixed(2)]; });
+          if (away) keys.reverse();
+          return { away, keys, hidden: hid.length };
+        });
+        return { car, lanes, metres: Math.round(span) };
+      })();
+      const ferry = (() => {
+        // the ferry, for the page to sail round Alcatraz: the boat alone (its wake is drawn by the page, so that it can trail
+        // round the turns), wrapped in the groups it sits in with their transforms and colour filters, as it is drawn here;
+        // and where it is: the middle of its waterline on the picture, and how many % of the picture's width a boat px is
+        const F = document.getElementById('ferry'); if (!F) return null;
+        const svg = F.ownerSVGElement, inv = svg.getScreenCTM().inverse(), ctm = F.getScreenCTM();
+        const kids = [...F.children], first = kids.findIndex((e) => (e.getAttribute('fill') || '').includes('ferry-hull')), boat = kids.slice(first);
+        let markup = html(boat);
+        for (let a = F; a && a !== svg; a = a.parentNode) markup = '<g' + ['transform', 'filter'].map((k) => (a.getAttribute(k) ? ' ' + k + '="' + a.getAttribute(k) + '"' : '')).join('') + '>' + markup + '</g>';
+        let l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+        for (const e of boat) { const q = e.getBoundingClientRect(); if (!q.width && !q.height) continue; l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom); }
+        l -= 1; t -= 1; r += 1; b += 1;
+        const at = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return p.matrixTransform(inv); }, a = at(l, t), c = at(r, b);
+        const mid = (() => { const p = svg.createSVGPoint(); p.x = 30; p.y = 0; return p.matrixTransform(ctm); })();
+        const ids = [...new Set([...markup.matchAll(/url\\((?:&quot;|")?#([^)&"]+)/g)].map((m) => m[1]))];   // (the relit fills, in style attributes, quoted, too)
+        return { box: 'left:' + pct(l, 1080) + ';top:' + pct(t, ${H}) + ';width:' + pct(r - l, 1080) + ';height:' + pct(b - t, ${H}),
+          viewBox: [a.x, a.y, c.x - a.x, c.y - a.y].map(n).join(' '), svg: '<defs>' + ids.map((id) => svg.querySelector('#' + CSS.escape(id))?.outerHTML || '').join('') + '</defs>' + markup,
+          at: [+(mid.x / 1080 * 100).toFixed(3), +(mid.y / ${H} * 100).toFixed(3)], px: +(Math.hypot(ctm.a, ctm.b) / 1080 * 100).toFixed(5) };
+      })();
+      return { traffic, ferry, pyre: { glow: piece([glow], glow.outerHTML, 2), smoke: piece([smoke], smoke.outerHTML, 10), base: piece(base, html(base), 3), flames: piece(flames, html(flames), 4), front: piece(front, html(front), 3), sparks: piece(sparks, html(sparks), 3) } };
+    })()`);
+    if (pieces.ferry) console.log('ferry', Math.round(pieces.ferry.svg.length / 1024) + ' KB', pieces.ferry.box, 'at', pieces.ferry.at, 'px', pieces.ferry.px);
+    const text = JSON.stringify(pieces);
+    writeFileSync(join(out, 'ambient.json'), text); total += text.length;
+    for (const [k, v] of Object.entries(pieces.pyre)) console.log('pyre', k, Math.round(v.svg.length / 1024) + ' KB', v.box);
+    if (pieces.traffic) console.log('traffic', JSON.stringify(pieces.traffic.car), pieces.traffic.metres + ' m', pieces.traffic.lanes.map((l) => l.keys.length + ' keys, ' + l.hidden + ' hidden').join('; '));
+  } else if (want === 'context') {
+    // the landmarks, made in context, over the pieces already in <out> (made alone, as ever, and kept): see the top
+    const below = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'diablo', 'yosemite', 'water', 'fog', 'haze'];   // the page's order, the haze now under the landmarks
+    const marks = ['peaks', 'bay', 'swayambhu', 'night'];
+    const shot = async () => (await send('Page.captureScreenshot', { format: 'png' })).result.data;
+    const prev = JSON.parse(readFileSync(join(out, 'boxes.json'), 'utf8')), d = +dpr;
+    const file = (n) => readFileSync(join(out, `${n}.webp`)).toString('base64');
+    const pct = (v, of) => +(v / of * 100).toFixed(3) + '%';
+    const own = {};
+    for (const n of marks) { await run(`only(${JSON.stringify([n])}); ${settle}`); own[n] = await shot(); }
+    // the sky behind (the page draws its own, the same)
+    await run(`only(['sky']); ${settle}`); const skyShot = await shot();
+    // the finished hero, as land is made
+    await run(`parts.forEach(([el, l]) => { el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
+    const all = await shot();
+    await run(`window.W = innerWidth * devicePixelRatio; window.Hh = innerHeight * devicePixelRatio;
+      window.pixels = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
+      window.data = (img, box) => { const c = new OffscreenCanvas(W, Hh), g = c.getContext('2d'); if (box) g.drawImage(img, box[0] * W, box[1] * Hh, box[2] * W, box[3] * Hh); else g.drawImage(img, 0, 0, W, Hh); return g.getImageData(0, 0, W, Hh).data; };
+      window.boxOf = (css) => { const v = Object.fromEntries(css.split(';').filter(Boolean).map((kv) => kv.split(':')).map(([k, x]) => [k, parseFloat(x) / 100])); return [v.left, v.top, v.width, v.height]; };
+      window.outs = []; 'ok'`);
+    await run(`(async () => { window.T = data(await pixels('data:image/png;base64,${all}')); window.K = data(await pixels('data:image/png;base64,${skyShot}')); })()`);
+    // a picture made from pixels: shown on the page and its screenshot taken, as the layers are made
+    const picture = async (k, n, quality) => {
+      const m = await run(`(() => { const c = document.getElementById('made') || document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'made' })), o = outs[${k}];
+        c.width = o.I.width; c.height = o.I.height; c.style.cssText = 'position:fixed;z-index:99999;left:' + o.l / devicePixelRatio + 'px;top:' + o.t / devicePixelRatio + 'px;width:' + o.I.width / devicePixelRatio + 'px;height:' + o.I.height / devicePixelRatio + 'px';
+        c.getContext('2d').putImageData(o.I, 0, 0); return { l: o.l, t: o.t, w: o.I.width, h: o.I.height }; })()`);
+      await run(`only([]); ${settle}`);
+      const s = await send('Page.captureScreenshot', { format: "webp", quality: +quality, clip: { x: m.l / d, y: m.t / d, width: m.w / d, height: m.h / d, scale: 1 } });
+      const buf = Buffer.from(s.result.data, 'base64'); writeFileSync(join(out, `${n}.webp`), buf);
+      prev[n] = `left:${pct(m.l / d, 1080)};top:${pct(m.t / d, H)};width:${pct(m.w / d, 1080)};height:${pct(m.h / d, H)}`;
+      await run(`document.getElementById('made').remove(); 'ok'`);
+      return buf.length;
+    };
+    // 1. where, stacked, the pieces under the landmarks cover more of the sky than the finished hero does (made alone, each with its own
+    // soft end, the hills' ends right of Boudhanath covered it nineteen parts in twenty, stacked, where the finished hero's cover it three
+    // in five: the haze there thinned all at once as the finished hero came in), how much more see-through each is to be made there,
+    // alike, so that stacked they cover what it does (laid over them, the landmarks can only cover more)
+    const thin = await run(`(async () => {
+      const Ds = []; for (const [n, b64, css] of ${JSON.stringify(below.map((n) => [n, file(n), prev[n]]))}) Ds.push(data(await pixels('data:image/webp;base64,' + b64), boxOf(css)));
+      window.thin = new Float32Array(W * Hh).fill(1); const changed = new Set();
+      for (let i = 0; i < T.length; i += 4) {
+        let open = 1; for (const D of Ds) open *= 1 - D[i + 3] / 255;
+        const Ta = T[i + 3] / 255; if (1 - open <= Ta + 0.03) continue;   // (less is the pictures' own compression)
+        let lo = 0, hi = 1; for (let it = 0; it < 14; it++) { const f = (lo + hi) / 2; let o = 1; for (const D of Ds) o *= 1 - f * D[i + 3] / 255; if (1 - o > Ta) hi = f; else lo = f; }
+        thin[i / 4] = lo;
+      }
+      // (smoothed, as the soft ends it thins are: worked out from the pictures, it carried their compression's speckle, and twice their size)
+      const r = 4 * devicePixelRatio, I = new Float64Array((W + 1) * (Hh + 1));
+      for (let y = 0; y < Hh; y++) { let row = 0; for (let x = 0; x < W; x++) { row += thin[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
+      const sm = new Float32Array(W * Hh);
+      for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) { const l = Math.max(0, x - r), rr = Math.min(W, x + r + 1), t = Math.max(0, y - r), b = Math.min(Hh, y + r + 1); sm[y * W + x] = Math.min(thin[y * W + x] + 0.02, (I[b * (W + 1) + rr] - I[t * (W + 1) + rr] - I[b * (W + 1) + l] + I[t * (W + 1) + l]) / ((rr - l) * (b - t))); }
+      window.thin = sm;
+      // (made again only where it changes more than a few specks)
+      const count = Ds.map(() => 0); for (let p = 0; p < sm.length; p++) if (sm[p] < 0.985) Ds.forEach((D, k) => { if (D[p * 4 + 3] * (1 - sm[p]) >= 3) count[k]++; });
+      count.forEach((c, k) => { if (c > 400 * devicePixelRatio ** 2) changed.add(k); });
+      return [...changed].map((k) => ${JSON.stringify(below)}[k]);
+    })()`);
+    // 2. those made again from the hero, as they were made (not from their pictures: a picture of a picture was twice the size), thinned
+    for (const n of thin) {
+      await run(`only(${JSON.stringify([n])}); ${settle}`); await mask(fade[n]); const crisp = await shot(); await mask('');
+      await run(`(async () => { const D = data(await pixels('data:image/png;base64,${crisp}')), [bl, bt, bw, bh] = boxOf(${JSON.stringify(prev[n])}).map((v, j) => Math.round(v * (j % 2 ? Hh : W)));
+        const I = new ImageData(bw, bh); for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = (y + bt) * W + x + bl, j = (y * bw + x) * 4; for (let ch = 0; ch < 3; ch++) I.data[j + ch] = D[i * 4 + ch]; I.data[j + 3] = Math.round(D[i * 4 + 3] * thin[i]); }
+        outs.length = 0; outs.push({ I, l: bl, t: bt }); })()`);
+      console.log(n, '(thinner where it overlaps the others)', Math.round((await picture(0, n, 86)) / 1024) + ' KB', prev[n]);
+    }
+    // 3. the landmarks: where the finished hero differs from the pieces under them (as the page will stack them) by more than their own
+    // compression (a shade, on average, around each pixel: reflections, lights, shadows, haze), and their own shapes
+    await run(`(async () => {
+      const marks = ${JSON.stringify(marks)}, W_ = W, H = Hh;
+      const S = new Float32Array(W * H * 4);
+      for (const [n, b64, css] of ${JSON.stringify(below.map((n) => [n, file(n), prev[n]]))}) { const D = data(await pixels('data:image/webp;base64,' + b64), boxOf(css)); for (let i = 0; i < D.length; i += 4) { const a = D[i + 3] / 255; if (!a) continue; for (let ch = 0; ch < 3; ch++) S[i + ch] = D[i + ch] / 255 * a + (1 - a) * S[i + ch]; S[i + 3] = a + (1 - a) * S[i + 3]; } }
+      const O = []; for (const n of marks) O.push(data(await pixels('data:image/png;base64,' + ${JSON.stringify(own)}[n])));
+      const R = new Float32Array((W + 1) * (H + 1));
+      for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, Ta = T[i + 3] / 255; let m = Math.abs(Ta - S[i + 3]); for (let ch = 0; ch < 3; ch++) m = Math.max(m, Math.abs(T[i + ch] / 255 * Ta - S[i + ch])); row += m; R[(y + 1) * (W + 1) + x + 1] = R[y * (W + 1) + x + 1] + row; } }
+      const rad = 3 * devicePixelRatio, apart = (x, y) => { const l = Math.max(0, x - rad), r = Math.min(W, x + rad + 1), t = Math.max(0, y - rad), b = Math.min(H, y + rad + 1); return (R[b * (W + 1) + r] - R[t * (W + 1) + r] - R[b * (W + 1) + l] + R[t * (W + 1) + l]) / ((r - l) * (b - t)); };
+      // whose each pixel is: the topmost landmark it is part of, or the nearest across (they come in together, alike: it only decides the pictures' boxes)
+      const span = O.map((D) => { let l = W, r = 0; for (let i = 3; i < D.length; i += 4) if (D[i] > 8) { const x = ((i - 3) / 4) % W; if (x < l) l = x; if (x > r) r = x; } return [l, r]; });
+      const P = marks.map(() => new Float32Array(W * H * 4)), box = marks.map(() => [W, H, 0, 0]);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const i = (y * W + x) * 4, Ba = S[i + 3], Ta = T[i + 3] / 255;
+        let mine = -1, most = 8; O.forEach((D, k) => { if (D[i + 3] >= most) { most = D[i + 3]; mine = k; } });
+        const tp = [0, 1, 2].map((ch) => T[i + ch] / 255 * Ta);
+        if (mine < 0 && apart(x, y) <= 3 / 255) continue;   // (nothing to bring)
+        // (where the sky shows through: as it will look over the sky, which the page draws as the hero does. At least as much more of
+        // it covered as the finished hero covers, then as much more as gets the colour nearest; covering exactly as much left the
+        // water behind the city too light under the fog, and a fixed allowance more darkened the bright sky low over the Bay.
+        // Over what covers it: at least their own shape, and as much more as the change of colour needs)
+        const sk = [0, 1, 2].map((ch) => Ba < 0.995 ? K[i + ch] / 255 * K[i + 3] / 255 : 0), want = tp.map((v, ch) => v + (1 - Ta) * sk[ch]), under = [0, 1, 2].map((ch) => S[i + ch] + (1 - Ba) * sk[ch]);
+        let a;
+        if (Ba < 0.995) {
+          const miss = (z) => { let e = 0; for (let ch = 0; ch < 3; ch++) { const g = Math.min(z, Math.max(0, want[ch] - (1 - z) * under[ch])); e += Math.abs(want[ch] - g - (1 - z) * under[ch]); } return e; };
+          let best = Math.max(0, (Ta - Ba) / (1 - Ba)), least = miss(best) - 0.002;   // (a shade's worth in favour of covering what it covers)
+          for (let z = best; z <= 1; z += 1 / 64) { const e = miss(z); if (e < least) { least = e; best = z; } }
+          a = best;
+        } else {
+          a = mine < 0 ? 0 : O[mine][i + 3] / 255;
+          for (let ch = 0; ch < 3; ch++) { const bp = S[i + ch], cp = tp[ch]; if (cp < bp - 0.012 && bp > 0) a = Math.max(a, (bp - cp) / bp); if (cp > bp + 0.012 && bp < 1) a = Math.max(a, (cp - bp) / (1 - bp)); }
+        }
+        a = Math.round(Math.min(1, a) * 255) / 255; if (a < 0.004) continue;
+        if (mine < 0) { let near = 1e9; span.forEach(([l, r], k) => { const dd = x < l ? l - x : x > r ? x - r : 0; if (dd <= near) { near = dd; mine = k; } }); }
+        const Q = P[mine]; for (let ch = 0; ch < 3; ch++) Q[i + ch] = Math.min(a, Math.max(0, want[ch] - (1 - a) * under[ch])); Q[i + 3] = a;
+        const b = box[mine]; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y;
+      }
+      const dp = devicePixelRatio; outs.length = 0;
+      for (const [k, n] of marks.entries()) {
+        let [l, t, r, b] = box[k]; l = Math.floor(Math.max(0, l - 2) / dp) * dp; t = Math.floor(Math.max(0, t - 2) / dp) * dp; r = Math.min(W, Math.ceil((r + 3) / dp) * dp); b = Math.min(H, Math.ceil((b + 3) / dp) * dp);
+        const w = r - l, h = b - t, I = new ImageData(w, h), p = I.data, Q = P[k];
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + t) * W + x + l) * 4, j = (y * w + x) * 4, a = Q[i + 3]; if (!a) continue; for (let ch = 0; ch < 3; ch++) p[j + ch] = Math.round(Q[i + ch] / a * 255); p[j + 3] = Math.round(a * 255); }
+        outs.push({ I, l, t });
+      }
+    })()`);
+    for (const [k, n] of marks.entries()) console.log(n, Math.round((await picture(k, n, quality)) / 1024) + ' KB', prev[n]);
+    // 4. the whole, stacked as the page will stack the pictures, against the finished hero, over the sky
+    const check = await run(`(async () => {
+      const stack = new OffscreenCanvas(W, Hh), g = stack.getContext('2d');
+      for (const [n, b64, css] of ${JSON.stringify([...below, ...marks].map((n) => [n, file(n), prev[n]]))}) { const v = boxOf(css); g.drawImage(await pixels('data:image/webp;base64,' + b64), v[0] * W, v[1] * Hh, v[2] * W, v[3] * Hh); }
+      const Z = g.getImageData(0, 0, W, Hh).data; let worst = 0, sum = 0, cnt = 0, over8 = 0;
+      for (let i = 0; i < Z.length; i += 4) { if (T[i + 3] < 8 && Z[i + 3] < 8) continue; for (let ch = 0; ch < 3; ch++) { const sky = K[i + ch] * K[i + 3] / 255, dd = Math.abs(T[i + ch] * T[i + 3] / 255 + sky * (1 - T[i + 3] / 255) - Z[i + ch] * Z[i + 3] / 255 - sky * (1 - Z[i + 3] / 255)); worst = Math.max(worst, dd); sum += dd; cnt++; if (dd > 8) over8++; } }
+      const png = new Uint8Array(await (await stack.convertToBlob({ type: 'image/png' })).arrayBuffer()); let bin = ''; for (let j = 0; j < png.length; j += 32768) bin += String.fromCharCode(...png.subarray(j, j + 32768));
+      return { stack: btoa(bin), text: 'mean ' + (sum / cnt).toFixed(2) + ', worst ' + worst.toFixed(0) + ', channel values over 8: ' + over8 + ' of ' + cnt };
+    })()`);
+    writeFileSync(join(out, '_stack.png'), Buffer.from(check.stack, 'base64')); writeFileSync(join(out, '_finished.png'), Buffer.from(all, 'base64'));
+    console.log('stack vs finished hero, over the sky', check.text);
+    for (const n of [...below, ...marks]) total += readFileSync(join(out, `${n}.webp`)).length;
+    writeFileSync(join(out, 'boxes.json'), JSON.stringify(prev, null, 1));
+  } else if (want === 'land') {
+    // (and without the pieces the page draws and moves itself: see ambient)
+    await run(`parts.forEach(([el, l]) => { el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
+    await snap(`land-${1080 * dpr}`, 90, 0, false);
+  } else for (const name of ['water', 'haze', 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3']) {
+    // the hills, and Swayambhunath's, without the lamps' light on them, which would glow there before the lamps have come; the finished hero brings it
+    if (name === 'swayambhu') await load(url + (url.includes('?') ? '&' : '?') + 'lights.hidden=1');
+    await run(`only(${JSON.stringify([name])})`);
     await mask(fade[name]);
-    await snap(name, 82, 0, name !== 'scene');
+    await snap(name, 86);
   }
-  writeFileSync(join(out, 'boxes.json'), JSON.stringify(Object.fromEntries(boxes), null, 1));
+  if (!want) writeFileSync(join(out, 'boxes.json'), JSON.stringify(Object.fromEntries(boxes), null, 1));
   console.log('total', Math.round(total / 1024) + ' KB');
   sock.close();
 } finally { chrome.kill(); await sleep(500); rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); }

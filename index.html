@@ -8,15 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
-<meta name="theme-color" content="#2F8AE4" />
-<script>
-  // Dark mode, if it was on last time (or ?dark=1), before anything is drawn.
-  {
-    const asked = new URLSearchParams(location.search).get('dark');
-    let saved = null; try { saved = localStorage.getItem('mode'); } catch {}
-    if (asked === '1' || (asked === null && saved === 'dark')) document.documentElement.classList.add('night');
-  }
-</script>
+<meta name="theme-color" content="#10163F" />
 <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -28,41 +20,16 @@
        script.js. -->
   <div class="track" id="track"></div>
 
-  <!-- The blue sky, which never changes: .nav-bar is its solid top, where
-       the header lands; .wash runs from there down to white. -->
-  <div class="wash" aria-hidden="true"></div>
-  <div class="nav-bar" aria-hidden="true"></div>
-
-  <!-- Night, lying over the day sky and fading in (daynight.js): the sky,
-       its stars, and the glow along the horizon as the sun goes or comes. -->
-  <div class="night-sky" aria-hidden="true"></div>
-  <div class="dusk" aria-hidden="true"></div>
-
-  <!-- The sun and the moon, drawn behind the mountains so they can set. The
-       button that switches them is #day-night, below. -->
-  <div class="orb sun" aria-hidden="true"><i></i></div>
-  <div class="orb moon" aria-hidden="true"><i></i></div>
-
-  <!-- The Annapurnas and the hills below them, edge to edge, by day and by
-       night (both drawn by tools/render-annapurna.mjs). -->
-  <div class="range">
-    <img src="images/annapurna.webp" alt="" width="2336" height="500" />
-    <img class="hill-mid" src="images/annapurna-mid.webp" alt="" width="2336" height="500" />
-    <img class="hill-near" src="images/annapurna-near.webp" alt="" width="2336" height="500" />
-    <div class="range-night">
-      <img data-src="images/annapurna-night.webp" alt="" width="2336" height="500" />
-      <img class="hill-mid" data-src="images/annapurna-night-mid.webp" alt="" width="2336" height="500" />
-      <img class="hill-near" data-src="images/annapurna-night-near.webp" alt="" width="2336" height="500" />
-    </div>
+  <!-- The hero's area: 16:9 of the screen's width at most (a phone: the whole screen), and everything in it.
+       Its sky (hero-sky.js), a soft shade at its top behind the nav bar, and one behind the name, gone once it has moved
+       to the corner; the hero itself comes in after them on the scroll (hero-options.js). Once the hero is in, scrolling on
+       carries the whole area up and away, and the next section follows. On phones it is twice the screen's width, and the
+       switch beside the menu slides it between Kathmandu by night (its left half) and the Bay by day (its right). -->
+  <div class="scene" id="scene">
+    <canvas class="sky" id="sky" aria-hidden="true"></canvas>
+    <div class="nav-shade" aria-hidden="true"></div>
+    <div class="rest-shade" aria-hidden="true"></div>
   </div>
-
-  <!-- Dark mode: a faded glyph where the missing one would be, the moon's on the left by day ("Dark mode"),
-       the sun's on the right by night ("Light mode"). On the scroll it shrinks into the nav bar (daynight.js). -->
-  <button type="button" class="day-night" id="day-night">
-    <svg class="dn-glyph dn-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M12.6 3.4A7 7 0 1 0 12.6 16.6A5.4 5.4 0 0 1 12.6 3.4Z"/></svg>
-    <svg class="dn-glyph dn-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.6"/><circle class="dot" cx="10" cy="10" r="1.6"/></svg>
-    <span class="dn-label">Dark mode</span>
-  </button>
 
   <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, UI / UX Designer">
     <img class="lockup-photo" src="images/profile.jpg" alt="" width="1000" height="1000" />
@@ -77,6 +44,12 @@
   <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" inert>
     <span></span><span></span><span></span>
   </button>
+  <button type="button" class="side-btn" id="side-btn" aria-label="Show the Bay by day" aria-pressed="false" inert>
+    <span class="side-knob" aria-hidden="true">
+      <svg class="side-moon" viewBox="0 0 20 20"><path d="M12.6 3.4A7 7 0 1 0 12.6 16.6A5.4 5.4 0 0 1 12.6 3.4Z"/></svg>
+      <svg class="side-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="4.2"/><path d="M10 1.5v2.6M10 15.9v2.6M1.5 10h2.6M15.9 10h2.6M4 4l1.8 1.8M14.2 14.2L16 16M4 16l1.8-1.8M14.2 5.8L16 4"/></svg>
+    </span>
+  </button>
   <nav class="site-nav" id="site-nav" aria-label="Main" inert>
     <a href="#work">Work</a>
     <a href="#about">About</a>
@@ -89,7 +62,10 @@
   </button>
 </main>
 
-<script src="daynight.js"></script>
+<!-- The next section: empty for now, there to see the hero's proportions against it. -->
+<section class="next" id="next" aria-label="More to come"></section>
+
+<script src="hero-sky.js"></script>
 <script src="script.js"></script>
 </body>
 </html>

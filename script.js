@@ -31,11 +31,10 @@ const SETTINGS = {
   travelFromCompact: 0,
   dockAt: 0.94,      // how far down the track the move is complete
   navFrom: 0.7,      // when the nav bar starts to slide in
-  sky: 1,            // which blue: 1, midday; 2, the softer one (style.css)
   centre: 1,         // 1: at rest, photo to arrow sits in the middle of the screen; 0: near the top
-  hero: 1,           // the hero after the scroll (hero-options.js): 1, with a light mist; 2, no clouds at all; 0, no hero
-  form: 4000,        // ms, rest → the whole hero in place (the dock move still takes `down` of it)
-  unform: 2400,      // ms, and back
+  hero: 1,           // the hero after the scroll (hero-options.js); 0, only the sky
+  form: 3800,        // ms, rest → the whole hero in place (the dock move still takes `down` of it)
+  unform: 2500,      // ms, and back
   raise: 0.08,       // then the whole group sits this much higher (share of the screen's height)
 };
 new URLSearchParams(location.search).forEach((v, k) => {
@@ -56,18 +55,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const title = lockup.querySelector('.lockup-title');
   const button = document.getElementById('scroll-btn');
   const nav = document.getElementById('site-nav');
-  if (SETTINGS.sky !== 1) document.documentElement.classList.add(`sky-${SETTINGS.sky}`);
-  const menuBtn = document.getElementById('menu-btn');
+  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn');
+  const scene = document.getElementById('scene'), next = document.getElementById('next');
   const compact = matchMedia('(max-width: 1024px)');  // phones and tablets: the whole-way move
   const phone = matchMedia('(max-width: 760px)');     // phones only: the menu button
 
   // The menu (phones only): the button opens and closes the
   // links; a link, Escape or a tap elsewhere closes them.
+  const inert = (el, v) => { if (el.inert !== v) el.inert = v; };
   function setMenu(open) {
+    // (only what changes is written: render() calls this on every frame of the arrival)
     document.body.classList.toggle('menu-open', open);
-    menuBtn.setAttribute('aria-expanded', String(open));
-    menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Menu');
-    nav.inert = phone.matches ? !open : !document.body.classList.contains('is-docked');
+    if (menuBtn.getAttribute('aria-expanded') !== String(open)) { menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Menu'); }
+    inert(nav, phone.matches ? !open : !document.body.classList.contains('is-docked'));
   }
   menuBtn.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
   nav.addEventListener('click', (e) => { if (e.target.closest('a') && phone.matches) setMenu(false); });
@@ -76,10 +76,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Measure the rest layout and the docked spot ── */
   let m = {};
-  const sky = window.dayNight({ ease, clamp01, reduceMotion, phone });   // the sun, the moon and dark mode (daynight.js)
+  const sky = window.heroSky({ ease });   // the background: the hero's sky (hero-sky.js)
   let hero = null;   // set once hero-options.js has loaded its pictures
   function measure() {
     [photo, name, title].forEach((el) => { el.style.transform = 'none'; });
+    sky.layout();
+    const S = sky.place();
+    scene.style.width = `${S.w}px`; scene.style.height = `${S.h}px`;
+    next.style.marginTop = `${S.h - innerHeight}px`;   // the next section starts right under the hero's area
+    sideBtn.setAttribute('aria-pressed', String(sky.side() === 1));
+    sideBtn.setAttribute('aria-label', sky.side() ? 'Show Kathmandu by night' : 'Show the Bay by day');
     const css = getComputedStyle(document.documentElement);
     const px = (v) => parseFloat(css.getPropertyValue(v));
 
@@ -90,8 +96,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (SETTINGS.centre) {
       const gapPN = name.getBoundingClientRect().top - photo.getBoundingClientRect().bottom;
       const groupH = lockup.offsetHeight + gapPN + button.offsetHeight;
-      const centred = Math.max(16, (innerHeight - groupH) / 2);
-      const top = Math.max(16, centred - SETTINGS.raise * innerHeight);
+      const room = sky.place().h;   // (the hero's area, which on a tall screen is shorter than the screen)
+      const centred = Math.max(16, (room - groupH) / 2);
+      const top = Math.max(16, centred - SETTINGS.raise * room);
       lockup.style.top = `${top}px`;
     }
     const P = photo.getBoundingClientRect();
@@ -134,21 +141,24 @@ document.addEventListener('DOMContentLoaded', () => {
     button.style.transform = `translate(${restN.x - 32}px, ${T.bottom + (N.top - P.bottom)}px)`;   // the same gap as photo to name
 
     hero?.layout();
-    sky.layout();
     render(progress());
   }
 
   /* ── How far the scroll has got (0 → 1) ── */
+  const END = () => track.offsetHeight - innerHeight;   // where the hero is all in; past it the page scrolls by hand into the next section
   function progress() {
-    const room = track.offsetHeight - innerHeight;
-    return clamp01(scrollY / room / SETTINGS.dockAt);
+    return clamp01(scrollY / END() / SETTINGS.dockAt);
   }
 
   /* ── Place everything for a given p ── */
   function render(q) {
+    // (--pan is passed down to everything in the scene, so it is written only when it changes)
+    const pan = `${sky.pan()}px`, sceneAt = `translate3d(${-sky.pan()}px, ${-Math.max(0, scrollY - END())}px, 0)`;
+    if (scene.style.getPropertyValue('--pan') !== pan) scene.style.setProperty('--pan', pan);
+    if (scene.style.transform !== sceneAt) scene.style.transform = sceneAt;
+    sky.render(q);
     hero?.render(q);
     const p = hero ? clamp01(q * SETTINGS.form / SETTINGS.down) : q;
-    sky.render(p);
     const size = ease(0, 1, p);
     const small = compact.matches;
     const turn = ease(0, small ? SETTINGS.turnEndCompact : SETTINGS.turnEnd, p);
@@ -185,12 +195,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const arrive = ease(SETTINGS.navFrom, 1, p);
     const slide = `translate(calc(var(--nav-slide) * ${1 - arrive}), -50%)`;
     const [shown, other] = phone.matches ? [menuBtn, nav] : [nav, menuBtn];
-    shown.style.transform = slide;
-    shown.style.opacity = String(arrive);
+    shown.style.transform = sideBtn.style.transform = slide;
+    shown.style.opacity = sideBtn.style.opacity = String(arrive);
     other.style.transform = other.style.opacity = '';
-    menuBtn.inert = p < 1;
+    inert(menuBtn, p < 1); inert(sideBtn, p < 1);
     document.body.classList.toggle('is-docked', p >= 1);
-    if (p < 1 || !phone.matches) setMenu(false); else nav.inert = !document.body.classList.contains('menu-open');
+    if (p < 1 || !phone.matches) setMenu(false); else inert(nav, !document.body.classList.contains('menu-open'));
 
     button.style.opacity = String(1 - ease(0, 0.04, p));
     button.style.pointerEvents = p > 0 ? 'none' : 'auto';
@@ -202,8 +212,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ── Play the scroll ── */
   let playing = false, loading = Boolean(SETTINGS.hero), queued = false;
+  let docked = false;   // the hero is all in, and scrolling on is by hand
   function play(toEnd) {
-    const end = toEnd ? track.offsetHeight - innerHeight : 0;
+    const end = toEnd ? END() : 0;
+    if (!toEnd && !playing) docked = false;
     if (playing || Math.abs(scrollY - end) < 2) return;
     if (loading && toEnd) { if (!queued) { queued = true; setTimeout(() => { if (loading) { loading = false; play(true); } }, 2500); } return; }   // the hero's pictures are still on their way: wait a moment, then go without
     if (reduceMotion) { scrollTo(0, end); return; }
@@ -217,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
       scrollTo(0, start + (end - start) * t);
       render(progress());   // same frame as the scroll, not one behind
       if (t < 1) requestAnimationFrame(step);
-      else { playing = false; document.body.classList.remove('is-moving'); }
+      else { playing = false; docked = toEnd; document.body.classList.remove('is-moving'); }
     });
   }
 
@@ -227,26 +239,45 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.body.classList.contains('is-docked')) play(false);
   });
 
-  // Hand scrolling is held; its direction plays the move instead.
+  // Night or day (phones): the hero's area slides to its other half
+  sideBtn.addEventListener('click', () => {
+    sky.side(1 - sky.side());
+    if (!reduceMotion) { scene.classList.add('panning'); setTimeout(() => scene.classList.remove('panning'), 1150); }
+    measure();
+  });
+
+  // Hand scrolling is held, and its direction plays the move instead; once the hero is in, scrolling down (and back up, as far
+  // as the hero) is by hand, into the next section.
+  const byHand = (down) => docked && !playing && (down || scrollY > END() + 2);
   addEventListener('wheel', (e) => {
+    if (byHand(e.deltaY > 0)) {
+      // up, in the next section: done here, so it stops exactly at the hero (a smooth scroll would run on into it)
+      if (e.deltaY < 0) { e.preventDefault(); scrollTo({ top: Math.max(END(), scrollY + e.deltaY * (e.deltaMode === 1 ? 40 : 1)), behavior: 'instant' }); }
+      return;
+    }
     e.preventDefault();
     if (Math.abs(e.deltaY) >= 4) play(e.deltaY > 0);
   }, { passive: false });
   let touchY = null;
   addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
   addEventListener('touchmove', (e) => {
-    if (!e.target.closest('a, button')) e.preventDefault();
+    if (!e.target.closest('a, button') && !(docked && !playing)) e.preventDefault();
     if (touchY === null) return;
     const dy = touchY - e.touches[0].clientY;
+    if (byHand(dy > 0)) return;
     if (Math.abs(dy) > 30) { play(dy > 0); touchY = null; }
   }, { passive: false });
   addEventListener('keydown', (e) => {
-    if (['ArrowDown', 'PageDown', ' '].includes(e.key) && e.target.tagName !== 'BUTTON') { e.preventDefault(); play(true); }
+    if (['ArrowDown', 'PageDown', ' '].includes(e.key) && e.target.tagName !== 'BUTTON') { if (byHand(true)) return; e.preventDefault(); play(true); }
     if (e.key === 'Escape') { setMenu(false); return; }
-    if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) { e.preventDefault(); play(false); }
+    if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) { if (e.key !== 'Home' && byHand(false)) return; e.preventDefault(); play(false); }
   });
 
-  addEventListener('scroll', () => render(progress()), { passive: true });
+  addEventListener('scroll', () => {
+    if (playing) return;   // play() has already drawn this frame, for this very scroll position (drawing it twice cost time)
+    if (docked && scrollY < END() - 1) scrollTo(0, END());   // scrolling back up by hand stops at the hero; the next stroke plays it back
+    render(progress());
+  }, { passive: true });
   addEventListener('resize', measure);
   document.fonts.ready.then(measure);
   if (SETTINGS.hero) {
@@ -255,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const without = () => { loading = false; if (queued) play(true); };   // a picture or the script failed: the page works without the hero
     js.onerror = without;
     js.onload = async () => {
-      const ready = await window.heroOptions({ which: SETTINGS.hero, play, ease, clamp01, jump: () => { scrollTo(0, 0); render(0); } }).catch(() => null);
+      const ready = await window.heroOptions({ ease, sky }).catch(() => null);
       if (!loading) return;   // too late: the move has played without it
       if (!ready) { without(); return; }
       hero = ready; loading = false; measure(); document.body.classList.add('hero-ready');

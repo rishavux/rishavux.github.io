@@ -1,0 +1,16 @@
+{
+ "water": "left:0%;top:56.458%;width:100%;height:43.542%",
+ "haze": "left:35.741%;top:22.708%;width:20.37%;height:77.292%",
+ "night": "left:0%;top:24.375%;width:50%;height:75.625%",
+ "bay": "left:49.63%;top:24.375%;width:50.37%;height:75.625%",
+ "peaks": "left:55.556%;top:46.667%;width:27.5%;height:24.583%",
+ "annapurna": "left:0%;top:24.375%;width:46.852%;height:19.167%",
+ "shasta": "left:57.315%;top:24.375%;width:42.685%;height:26.875%",
+ "yosemite": "left:81.204%;top:30%;width:18.796%;height:21.042%",
+ "diablo": "left:54.167%;top:33.125%;width:37.963%;height:66.875%",
+ "fog": "left:52.315%;top:47.292%;width:47.685%;height:24.167%",
+ "swayambhu": "left:0%;top:36.875%;width:24.167%;height:52.5%",
+ "hills1": "left:0%;top:33.333%;width:44.259%;height:52.708%",
+ "hills2": "left:0%;top:39.375%;width:44.259%;height:46.667%",
+ "hills3": "left:0%;top:48.542%;width:44.259%;height:37.5%"
+}

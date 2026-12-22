@@ -1,10 +1,105 @@
-/* The hero after the scroll. See hero-options.js. */
-.stage { position: fixed; overflow: hidden; border-radius: 16px; will-change: transform, opacity; pointer-events: none; }
+/* The hero after the scroll, across the whole screen. See hero-options.js. */
+.stage { position: fixed; left: 0; will-change: transform; pointer-events: none; }
 .stage > * { position: absolute; max-width: none; will-change: transform, opacity; }
-.stage-sky { inset: 0; background: linear-gradient(to right, rgb(2, 3, 10) 0%, rgb(2, 4, 13) 1.56%, rgb(3, 4, 16) 3.13%, rgb(3, 5, 19) 4.69%, rgb(4, 6, 22) 6.25%, rgb(4, 7, 25) 7.81%, rgb(5, 8, 28) 9.38%, rgb(6, 10, 32) 10.94%, rgb(7, 12, 36) 12.5%, rgb(8, 13, 40) 14.06%, rgb(9, 15, 45) 15.63%, rgb(10, 16, 50) 17.19%, rgb(12, 18, 55) 18.75%, rgb(15, 21, 60) 20.31%, rgb(18, 24, 66) 21.88%, rgb(21, 27, 73) 23.44%, rgb(24, 30, 80) 25%, rgb(28, 34, 87) 26.56%, rgb(33, 39, 94) 28.13%, rgb(40, 45, 102) 29.69%, rgb(50, 52, 111) 31.25%, rgb(63, 61, 119) 32.81%, rgb(77, 71, 127) 34.38%, rgb(93, 81, 133) 35.94%, rgb(108, 90, 138) 37.5%, rgb(125, 98, 141) 39.06%, rgb(142, 105, 142) 40.63%, rgb(159, 113, 142) 42.19%, rgb(174, 121, 142) 43.75%, rgb(187, 129, 141) 45.31%, rgb(200, 138, 139) 46.88%, rgb(213, 147, 137) 48.44%, rgb(224, 156, 136) 50%, rgb(233, 167, 138) 51.56%, rgb(238, 179, 143) 53.13%, rgb(240, 191, 149) 54.69%, rgb(242, 201, 155) 56.25%, rgb(244, 210, 164) 57.81%, rgb(244, 216, 174) 59.38%, rgb(241, 221, 185) 60.94%, rgb(236, 223, 195) 62.5%, rgb(228, 224, 206) 64.06%, rgb(219, 224, 218) 65.63%, rgb(209, 223, 228) 67.19%, rgb(200, 220, 235) 68.75%, rgb(190, 217, 239) 70.31%, rgb(180, 212, 240) 71.88%, rgb(169, 206, 239) 73.44%, rgb(159, 200, 237) 75%, rgb(149, 194, 235) 76.56%, rgb(139, 189, 234) 78.13%, rgb(130, 183, 233) 79.69%, rgb(121, 178, 232) 81.25%, rgb(112, 172, 231) 82.81%, rgb(103, 167, 229) 84.38%, rgb(95, 162, 228) 85.94%, rgb(87, 157, 226) 87.5%, rgb(79, 152, 225) 89.06%, rgb(71, 147, 223) 90.63%, rgb(65, 143, 222) 92.19%, rgb(58, 139, 220) 93.75%, rgb(52, 134, 219) 95.31%, rgb(46, 130, 217) 96.88%, rgb(39, 126, 216) 98.44%, rgb(31, 122, 214) 100%); }
-.mist { position: fixed; left: 0; top: 0; will-change: transform, opacity; pointer-events: none; }
-.picker { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgba(16, 22, 63, 0.86); font: 500 13px/1 var(--font-body); }
-.picker button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: #fff; font: inherit; white-space: nowrap; cursor: pointer; }
-.picker button[aria-pressed="true"] { background: #fff; color: #10163F; }
-.picker button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-@media (max-width: 760px) { .stage { border-radius: 10px; } }
+/* The fog rolls in and the landmarks emerge from the bottom up, each through a soft edge: .edge is two and a half times
+   the piece, with a still soft-edged mask; hero-options.js moves .edge one way and the picture the other, so the picture stays
+   in place while the edge sweeps across it (only movement: the browser never has to redraw them) */
+.stage .reveal { overflow: hidden; }   /* (keeps the soft-edged area the size of the picture, for the graphics card) */
+.reveal .edge { position: absolute; will-change: transform; }
+.reveal img { position: absolute; display: block; will-change: transform; }
+.rolls .edge { left: -150%; top: 0; width: 250%; height: 100%; -webkit-mask-image: linear-gradient(to right, #000 40%, transparent 60%); mask-image: linear-gradient(to right, #000 40%, transparent 60%); }
+.rolls img { left: 60%; top: 0; width: 40%; height: 100%; }
+.emerges .edge { left: 0; top: 0; width: 100%; height: 250%; -webkit-mask-image: linear-gradient(to bottom, transparent 40%, #000 60%); mask-image: linear-gradient(to bottom, transparent 40%, #000 60%); }
+.emerges img { left: 0; top: 0; width: 100%; height: 40%; }
+
+/* The stars, moon and sun: the hero's own (../migration-hero/style.css), placed by hero-options.js to stay clear of the nav bar.
+   --u: one hundredth of the hero's width. */
+.stars { position: fixed; left: 0; top: 0; will-change: opacity; pointer-events: none; }
+.orb { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; will-change: transform, opacity; }
+.orb i { position: absolute; left: 0; top: 0; border-radius: 50%; transform: translate(-50%, -50%); }
+.moon { --d: calc(var(--u) * 3.8); }
+.moon .halo { width: calc(var(--d) * 5); height: calc(var(--d) * 5); background: radial-gradient(circle, rgb(190 200 255 / 0.12) 0%, rgb(150 165 240 / 0.05) 35%, rgb(150 165 240 / 0) 70%); }
+.moon .glow { width: var(--d); height: var(--d); filter: drop-shadow(0 0 calc(var(--u) * 0.5) rgb(225 230 255 / 0.6)) drop-shadow(0 0 calc(var(--u) * 1.6) rgb(180 190 255 / 0.35)); }
+.moon .glow::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: radial-gradient(circle at 70% 45%, #fdfbf3 0%, #efeadc 60%, #d9d3c3 100%);
+  --cut: radial-gradient(circle calc(var(--d) * 0.47) at 30% 40%, transparent 96%, #000 100%);
+  -webkit-mask: var(--cut); mask: var(--cut);
+}
+.sun { --d: calc(var(--u) * 4.8); }
+.sun .halo { width: calc(var(--d) * 7); height: calc(var(--d) * 7); background: radial-gradient(circle, rgb(255 252 235 / 0.6) 0%, rgb(255 245 210 / 0.28) 18%, rgb(220 240 255 / 0.09) 40%, rgb(220 240 255 / 0) 70%); }
+.sun .glow { width: var(--d); height: var(--d); background: radial-gradient(circle, #ffffff 0%, #fffbe8 55%, #fff1c2 100%); box-shadow: 0 0 calc(var(--u) * 1.5) rgb(255 250 225 / 0.95), 0 0 calc(var(--u) * 4) rgb(255 240 190 / 0.6); }
+/* the middle of the finished hero, alone: a soft column between the two sides */
+.stage .middle { overflow: hidden; --cut: linear-gradient(to right, transparent 0%, #000 33.333%, #000 76.19%, transparent 100%); -webkit-mask-image: var(--cut); mask-image: var(--cut); }   /* (as transparent 44%, #000 47.5%, #000 52%, transparent 54.5% of the hero: MIDDLE in hero-options.js) */
+
+/* The line in the sky, centred on the screen between the moon and the sun (on a phone, under the one that shows) */
+.tagline {
+  position: fixed; left: var(--pan, 0px); width: 100vw; top: 0;
+  margin: 0; padding: 0 12vw; text-align: center; color: #fff;
+  font-size: clamp(20px, 2.35vw, 40px); line-height: 1.25; letter-spacing: 0.01em;
+  text-shadow: 0 1px 18px rgb(16 22 63 / 0.55), 0 0 2px rgb(16 22 63 / 0.25);
+  pointer-events: none; will-change: transform, opacity;
+}
+.tagline span { display: block; }
+.tagline[data-font="1"] { font-family: 'Instrument Serif', serif; font-style: italic; font-size: clamp(22px, 2.6vw, 44px); }
+.tagline[data-font="2"] { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: clamp(22px, 2.6vw, 44px); }
+.tagline[data-font="3"] { font-family: 'Playfair Display', serif; font-style: italic; }
+.tagline[data-font="4"] { font-family: 'Dancing Script', cursive; font-weight: 500; font-size: clamp(22px, 2.7vw, 46px); }
+@media (max-width: 760px) { .tagline { padding: 0 9vw; } .tagline span { display: inline; } }
+
+/* the font picker (only with ?font= in the address; delete it once chosen) */
+.font-picker { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgb(16 22 63 / 0.86); }
+.font-picker button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: #fff; font-size: 15px; white-space: nowrap; cursor: pointer; }
+.font-picker button[aria-pressed="true"] { background: #fff; color: #10163F; }
+@media (max-width: 760px) { .font-picker { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); border-radius: 18px; } }
+
+/* ── Life in the finished hero (hero-options.js): each piece placed like the layers; .moving while it may move ── */
+.stage .life { left: 0; top: 0; width: 100%; height: 100%; }
+.life > * { position: absolute; overflow: visible; }
+/* each drawing: one picture, running past its box by a quarter each side (PAD in hero-options.js) */
+.life .pic > img { position: absolute; left: -25%; top: -25%; width: 150%; height: 150%; max-width: none; display: block; }
+.life .pyre-plume > .pic, .life .pyre-sparks > .pic { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; will-change: transform, opacity; }
+/* the firelight: an uneven flicker */
+.life .pyre-glow { will-change: opacity; animation: pyre-glow 2.3s linear infinite paused; }
+@keyframes pyre-glow { 0%, 100% { opacity: 1; } 13% { opacity: 0.84; } 27% { opacity: 0.97; } 41% { opacity: 0.8; } 58% { opacity: 1; } 72% { opacity: 0.88; } 86% { opacity: 0.96; } }
+/* the smoke: swaying from its foot at the fire, and rising: two copies, each drifting up and stretching as it fades in then out, in turn */
+.life .pyre-plume { transform-origin: 26% 100%; will-change: transform; animation: pyre-sway 7.4s ease-in-out infinite alternate paused; }
+@keyframes pyre-sway { from { transform: skewX(2.6deg) scaleX(0.97); } to { transform: skewX(-3.2deg) scaleX(1.04); } }
+.life .pyre-smoke { transform-origin: 26% 100%; animation: pyre-rise 8s linear infinite paused; }
+.life .pyre-smoke.later { animation-delay: -4s; }
+@keyframes pyre-rise { 0% { transform: translateY(5%) scaleY(0.93); opacity: 0; } 50% { transform: translateY(0) scaleY(1); opacity: 1; } 100% { transform: translateY(-5%) scaleY(1.06); opacity: 0; } }
+/* the flames: stretching and leaning from their foot, unevenly; a mirrored copy flares over them now and then */
+.life .pyre-flames { transform-origin: 50% 100%; will-change: transform, opacity; animation: pyre-flick 1.3s ease-in-out infinite paused; }
+/* (no slant here: a slanting flicker made Chrome redo its layers every frame, 1.3 ms of the 2 ms budget; it sways sideways instead, and the flare over it still leans) */
+@keyframes pyre-flick { 0%, 100% { transform: translateX(0) scale(1, 1); } 17% { transform: translateX(1.5%) scale(1.03, 0.92); } 31% { transform: translateX(-2%) scale(0.97, 1.07); } 48% { transform: translateX(0.8%) scale(1.02, 0.96); } 63% { transform: translateX(-1.2%) scale(0.98, 1.09); } 81% { transform: translateX(2%) scale(1.01, 0.94); } }
+.life .pyre-flames.flare { animation: pyre-flare 0.9s ease-in-out infinite paused; }
+@keyframes pyre-flare { 0%, 100% { transform: scale(-1, 1); opacity: 0; } 22% { transform: scale(-1.02, 1.08) skewX(-2deg); opacity: 0.5; } 45% { transform: scale(-0.98, 0.95) skewX(1.5deg); opacity: 0.12; } 70% { transform: scale(-1.01, 1.05) skewX(-1deg); opacity: 0.4; } }
+/* the sparks: drifting up and out, fading, two copies in turn */
+.life .pyre-spark { animation: pyre-spark 3.4s linear infinite paused; }
+.life .pyre-spark.later { animation-delay: -1.7s; transform: scaleX(-1); }
+@keyframes pyre-spark { 0% { transform: translateY(12%); opacity: 0; } 20% { opacity: 1; } 100% { transform: translateY(-14%); opacity: 0; } }
+.life.moving * { animation-play-state: running; }
+.life.still * { animation: none; }
+
+/* the Bay Bridge's traffic: each car a small box, shaped, placed and moved by hero-options.js (placeCars) */
+.life .traffic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.life .traffic-spot { position: absolute; }
+.life .car { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 28%; transform-origin: 0 0; will-change: transform, opacity; opacity: 0; box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.18); }
+
+/* the ferry round Alcatraz: the boat, its reflection and its wake, moved by hero-options.js (placeFerry); its box has the island cut out */
+.life .ferry-run { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.life .ferry-run > .pic { position: absolute; overflow: visible; will-change: transform; }
+.life .ferry-wake { position: absolute; transform-origin: 50% 50%; will-change: transform, opacity; opacity: 0; border-radius: 50%;
+  background: radial-gradient(farthest-side, rgb(246 250 252 / 0.9), rgb(222 237 246 / 0.6) 45%, rgb(214 232 243 / 0) 100%); }
+.life .ferry-spot { position: absolute; }
+
+/* the fog over the Bay: a copy drifting in from the ocean side as it thickens, then thinning away (hero-options.js) */
+.life .fog-drift { position: absolute; }
+.life .fog-drift img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; transform-origin: 50% 100%; will-change: transform, opacity; animation: fog-roll 28s linear infinite paused; }
+.life .fog-drift img.later { animation-delay: 14s; }   /* (waits its turn: started half way through, it showed over the city before the mask that keeps it behind was on, then snapped back) */
+.life .fog-drift img { -webkit-mask-image: linear-gradient(to left, transparent, #000 14%); mask-image: linear-gradient(to left, transparent, #000 14%); }   /* (its right edge soft, so moving left leaves no line; the mask moves with it, nothing redrawn) */
+.life .fog-drift.drifting img { animation-play-state: running; }
+/* rolling in from the ocean side (the left), thickening and swelling a little, then thinning away as it goes on */
+@keyframes fog-roll { 0% { transform: translateX(-9%) scaleY(0.94); opacity: 0; } 30% { opacity: 0.62; } 55% { transform: translateX(0.5%) scaleY(1.04); opacity: 0.55; } 100% { transform: translateX(10%) scaleY(1); opacity: 0; } }
+
+.stage .middle img { position: absolute; max-width: none; display: block; }
