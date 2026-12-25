@@ -14,12 +14,28 @@
    script.js calls layout() on resize and render(q) on every frame.
 ═══════════════════════════════════════════════════════════ */
 window.heroSky = ({ ease }) => {
-  const LOW = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#10163F'], [0.3, '#2A2E68'], [0.37, '#675789'], [0.44, '#B07A8E'], [0.5, '#E09C88'], [0.56, '#F2C89A'], [0.62, '#EEDFC0'], [0.69, '#C6DCEC'], [0.78, '#8CBDEA'], [0.89, '#4F98E1'], [1, '#1F7AD6']];   // at the horizon
-  const HIGH = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#0F153D'], [0.3, '#232A64'], [0.37, '#3F4488'], [0.44, '#6066AC'], [0.5, '#828AC8'], [0.56, '#9BACDD'], [0.62, '#A3C0EA'], [0.69, '#9AC7F1'], [0.78, '#7FB5E8'], [0.89, '#4B95E0'], [1, '#1F7AD6']];   // overhead
+  const LOW = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#10163F'], [0.3, '#2A2E68'], [0.37, '#675789'], [0.44, '#B07A8E'], [0.5, '#E09C88'], [0.56, '#F2C89A'], [0.62, '#EEDFC0'], [0.69, '#BFDFF6'], [0.78, '#7ABAF6'], [0.89, '#3A8CEE'], [1, '#1562DC']];   // at the horizon
+  const HIGH = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#0F153D'], [0.3, '#232A64'], [0.37, '#3F4488'], [0.44, '#6066AC'], [0.5, '#828AC8'], [0.56, '#97A9E1'], [0.62, '#97B8EE'], [0.69, '#87BBF5'], [0.78, '#64A5F0'], [0.89, '#3382E9'], [1, '#1158D3']];   // overhead
   const HORIZON = 318, REACH = 290, MIDDLE = 0.53, NARROW = 5.5, STRENGTH = 0.92, BELOW = 0.34, VIBRANCE = 1.15;
-  const LOWER = 0.3;        // at rest, how much lower the sky sits (share of the screen's height)
+  // Phones: all night or all day, the same right across, changing only with height ([the hero's y, colour]; 318 is the horizon, above 60 the sky over it).
+  // horizon: what the phone's pictures are lit with (tools/phone-side.mjs).
+  // rest: the opening screen's own colours, from y 60 down to its foot, where only the sky shows. By day it goes no paler than a clear light blue
+  // (Rishav, 2026-12-25: it ran out into near white at the foot, too much contrast; it was #70bdfa at 230, #ace0fe at 318, #dcf3ff at 418, #fff9f0 at 540).
+  // tools/phone-side.mjs reads this to light the phone's pictures to match: after a change, render them again.
+  const PHONE_SKY = {
+    "night": { "horizon": "#1d2658", "rest": [[60, "#0c1238"], [230, "#172050"], [318, "#1d2658"], [540, "#1d2658"]], "stops": [[-560, "#03061a"], [-200, "#060a26"], [60, "#0c1238"], [230, "#172050"], [318, "#1d2658"], [540, "#121944"]] },
+    "day": { "horizon": "#ace0fe", "rest": [[60, "#2b86f1"], [230, "#4499f4"], [318, "#58a7f6"], [540, "#83c1fa"]], "stops": [[-560, "#0b3cab"], [-200, "#1259d8"], [60, "#2b86f1"], [230, "#70bdfa"], [318, "#ace0fe"], [540, "#66b1f2"]] }
+  };
+  const LOWER = 0.3;       // at rest, how much lower the sky sits (share of the screen's height)
   const RISE = 0.5;         // it is up by this share of the arrival
+  // the next section's colour: navy, and on a phone's day side the day sky's own blue, as it is behind the name (Rishav, 2026-12-24: the navy was fine under the night, not
+  // under the day). White on it is 6:1
+  const SECTION = [[11, 15, 44], [18, 89, 216]];
+  const READY = 0.0019;    // (what waits its turn is drawn at this much: see hero-options.js)
+  // the nav bar's glass (script.js): how solid it is, by night and by day, and the shade that lies on the sky behind the docked bar by day (.nav-shade, half way down the bar)
+  const GLASS = [0.7, 0.8], SHADE = [8, 24, 78, 0.38];
 
+  const dayCanvas = document.getElementById('sky-day'), [ground, dusk, glow, hue] = document.querySelectorAll('.phone-sky i'), navShade = document.querySelector('.nav-shade'), below = document.querySelector('.below'), theme = document.querySelector('meta[name="theme-color"]');
   const rest = document.querySelector('.rest-shade'), canvas = document.getElementById('sky'), x = canvas.getContext('2d');
   const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (v) => { v = Math.min(1, Math.max(0, v)); return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055; };
   const lab = (hex) => {
@@ -39,27 +55,83 @@ window.heroSky = ({ ease }) => {
   };
   const low = curve(LOW), high = curve(HIGH), soft = (t) => { t = Math.min(Math.max(t, 0), 1); return t * t * t * (t * (6 * t - 15) + 10); };
 
-  // The hero's area (h): on a phone the whole screen, and twice its width (w), one half seen at a time (side 0: night, the left; 1: day, the right);
-  // otherwise as wide as the screen and 16:9 of that tall (Rishav: 1280 × 720 looks right), though never so short the sky is squeezed, nor taller than the screen.
-  // The hero stands in it full width, its foot on the area's foot; a short area lowers it a little (water only), to keep room under the nav bar.
-  let S = {}, drop = 0, drawnFor = '', side = 0;
+  // Phones: how far night (0) has turned to day (1), and what that does to everything. The same way back, for day to night.
+  // The moon sets behind the Himalaya and its light goes with it; at SWAP all is dark but the stars (and, till just before, the pyre),
+  // and Kathmandu gives way to the Bay unseen; then the horizon warms, the sun rises from behind Yosemite and the light with it.
+  const SHOWN = 490 / 1080;    // how much of the hero's width a phone shows: Kathmandu from the left edge, the Bay from the right
+  const PHONE_AREA = 0.82;     // the hero's share of a phone's height; the next section shows below it…
+  const PHONE_SKY_LEAST = [170, 0.46], PHONE_MOST = 0.92;   // …more of it (up to PHONE_MOST) where the open sky between the nav bar and the summits would be less than this: at least 170 px, or this share of the width (Rishav, 2026-12-22: the moon sat too close to the mountains at certain sizes)
+  const SWAP = 0.47, DARKEST = 0.05;
+  let turn = 0, plain = false;
+  function light() {
+    const d = turn, day = d >= SWAP, up = (a, b) => ease(a, b, d);
+    // on the opening screen, where only the sky shows, just its colour changes, through the dawn's (the hero, still to come, is already the new side's)
+    if (plain) return { side, still: d === 0 || d === 1, moon: side, sun: 1 - side, land: 1, life: 1, stars: 1 - up(0.1, 0.7), day: up(0.08, 0.95), dusk: 0, glow: 0, warm: 0, hue: up(0, 0.5) * (1 - up(0.5, 1)) };
+    return {
+      side: day ? 1 : 0, still: d === 0 || d === 1,
+      moon: up(0, 0.42), sun: 1 - up(0.5, 1),              // how far each has set
+      land: DARKEST + (1 - DARKEST) * (day ? up(0.52, 0.94) : 1 - up(0.04, 0.42)),
+      life: day ? up(0.74, 0.96) : 1 - up(0.34, 0.46),     // (the pyre burns on in the dark a moment longer)
+      stars: 1 - up(0.52, 0.72), day: up(0.5, 0.88),
+      dusk: 0.86 * (day ? 1 - up(0.5, 0.8) : up(0.04, 0.42)),
+      glow: up(0.47, 0.66) * (1 - up(0.74, 1)), warm: up(0.52, 0.7) * (1 - up(0.76, 1)), hue: 0,
+    };
+  }
+
+  // The hero's area (h): on a phone PHONE_AREA of the screen, and wider than it (w), one side seen at a time (side 0: night, the left; 1: day, the right);
+  // otherwise as wide as the screen and AREA of that tall, though never so short the sky is squeezed, nor taller than the screen.
+  // The hero stands in it, its foot on the area's foot, as wide as the screen, so both its sides reach the edges (Rishav, 2026-12-22: only what is
+  // already drawn, larger; no scenery added at the sides).
+  const AREA = 0.62, RIDGE = 0.275, ORBS = 60;   // RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
+  let S = {}, drop = 0, drawnFor = '', side = 0, bar = [];   // (bar: the sky's colours behind the docked nav bar: a phone's night and day; on wide screens, from the left to the right)
   try { side = localStorage.getItem('side') === 'day' ? 1 : 0; } catch {}
   function place() {
-    const view = innerWidth, phone = view <= 760, w = phone ? view * 2 : view;
-    const h = phone ? innerHeight : Math.min(innerHeight, Math.max(view * 9 / 16, view / 2.25 + 150)), css = getComputedStyle(document.documentElement), v = (n) => parseFloat(css.getPropertyValue(n));
-    const height = w / 2.25, nav = v('--dock-top') * 2 + v('--photo-dock');
-    const top = Math.min(Math.max(h - height, nav + 90 - height * 0.244), h - height * 0.95);
-    S = { w, h, view, phone, height, top: Math.max(top, h - height), nav, peak: Math.max(top, h - height) + height * 0.244 };   // peak: where the highest summits reach
+    const view = document.documentElement.clientWidth, phone = view <= 640;   // (640: phones only; small tablets, from 744, get the wide scene. The same number in script.js and the CSS)
+    const css = getComputedStyle(document.documentElement), v = (n) => parseFloat(css.getPropertyValue(n)), nav = v('--dock-top') * 2 + v('--photo-dock');
+    const land = view / SHOWN / 2.25 * 0.756, sky = Math.max(PHONE_SKY_LEAST[0], view * PHONE_SKY_LEAST[1]);   // (phones: the scene's height from the summits down, and the sky wanted over them)
+    const h = phone ? Math.round(Math.max(innerHeight * PHONE_AREA, Math.min(innerHeight * PHONE_MOST, nav + sky + land), nav + 130 + land))   // (a very short window: taller than the screen, and the rest of it scrolls up)
+      : Math.min(innerHeight, Math.max(view * AREA, view / 2.25 + 190));
+    // wide screens: the whole width, but for a very wide, low window, with no room left for the moon and the sun: there it stands smaller, in the
+    // middle, its two ends melting into the sky (edges() in hero-options.js)
+    let w = phone ? view / SHOWN : Math.min(view, Math.max(view * 0.4, (h - nav - ORBS) / (1 - RIDGE) * 2.25));
+    if (!phone && view - w < view * 0.03) w = view;
+    // (its foot on the area's foot, always: the river and the ocean show whole. Rishav, 2026-12-22. And on a whole px that is a whole
+    // point of the screen too: at a part of one, the layers that meet there each round it their own way, and a hairline shows along the waterline)
+    const dots = devicePixelRatio || 1, step = [1, 2, 3, 4, 5, 8].find((n) => Math.abs(n * dots - Math.round(n * dots)) < 0.02) || 1 / dots;
+    const foot = Math.round(h / step) * step, height = Math.round(w / 2.25 * dots) / dots, top = foot - height;
+    // (lap: how far the section below starts over the hero's foot, so no gap can show between them, nor the hero's last row, half sky, as they move)
+    S = { w, x: phone ? 0 : (view - w) / 2, h: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, top, nav, peak: top + height * 0.244, ridge: top + height * RIDGE };   // peak: where the highest summits reach
     return S;
+  }
+  // a phone's sky: one colour across, changing only with height
+  const bytes = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)), mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
+  function skyAt(stops, y) { let i = 0; while (i < stops.length - 2 && y > stops[i + 1][0]) i++; return mix(bytes(stops[i][1]), bytes(stops[i + 1][1]), Math.min(1, Math.max(0, (y - stops[i][0]) / (stops[i + 1][0] - stops[i][0])))); }
+  function drawPhone(canvas, stops) {
+    const x = canvas.getContext('2d'), tall = S.top + S.height + drop, units = tall / (S.w / 1080), H = Math.round(Math.min(720, tall)), PW = 188;
+    canvas.width = PW; canvas.height = H; canvas.style.cssText += `;width:${S.view}px;height:${tall}px;top:${-drop}px`;
+    const img = x.createImageData(PW, H);
+    let o = 0;
+    for (let j = 0; j < H; j++) {
+      const c = skyAt(stops, 540 - (1 - j / (H - 1)) * units);
+      for (let k = 0; k < PW; k++) { for (const v of c) img.data[o++] = Math.floor(v + Math.random()); img.data[o++] = 255; }   // (half-steps scattered, so no bands show)
+    }
+    x.putImageData(img, 0, 0);
   }
   function layout() {
     place();
     drop = Math.round(S.h * LOWER);
-    const key = `${S.w}x${S.h}`;
+    const key = `${S.view}x${S.w}x${S.h}`;
     if (key === drawnFor) return;
     drawnFor = key;
+    if (S.phone) {
+      drawPhone(canvas, PHONE_SKY.night.stops); drawPhone(dayCanvas, PHONE_SKY.day.stops);
+      const deep = (540 - PHONE_SKY.day.rest[0][0]) / 1080 * S.w; ground.style.top = `${S.top + S.height - deep}px`; ground.style.height = `${deep}px`;
+      const g = S.view * 2.4; glow.style.cssText = `width:${g}px;height:${g * 0.8}px;left:${S.view * 0.89 - g / 2}px;top:${S.top + S.height * 0.4 - g * 0.4}px`;
+      const y = 540 - (S.h - S.nav / 2) / (S.w / 1080); bar = [skyAt(PHONE_SKY.night.stops, y), mix(skyAt(PHONE_SKY.day.stops, y), SHADE, SHADE[3])];
+      return;
+    }
     const u = S.w / 1080, foot = S.top + S.height, tall = foot + drop, units = tall / u, H = Math.round(Math.min(720, Math.max(180, units / 3)));
-    canvas.width = W; canvas.height = H; canvas.style.width = `${S.w}px`;
+    canvas.width = W; canvas.height = H; canvas.style.width = `${S.view}px`;
     canvas.style.top = `${-drop}px`; canvas.style.height = `${tall}px`;
     // a screen taller than the hero has a taller glow
     const reach = Math.max(REACH, (S.top / u + HORIZON - 60) * 0.72);
@@ -68,9 +140,10 @@ window.heroSky = ({ ease }) => {
     for (let j = 0; j < H; j++) {
       const y = 540 - (1 - j / (H - 1)) * units, deep = 0.22 * Math.min(1, Math.max(0, 1 - (y - 60) / 480 / 0.55)), pale = 0.04 * Math.max(0, Math.min(1, ((y - 60) / 480 - 0.55) / 0.45));
       for (let i = 0; i < W; i++) {
-        const off = i / (W - 1) - MIDDLE, up = (HORIZON - y) / reach;
+        // (its colours run across the hero, wherever that stands, and hold on past its ends)
+        const at = (i / (W - 1) * S.view - S.x) / S.w, off = at - MIDDLE, up = (HORIZON - y) / reach, c0 = Math.min(1, Math.max(0, at)) * (W - 1), i0 = Math.min(W - 2, Math.floor(c0 + 1e-9)), f = Math.max(0, c0 - i0);
         const t = up > 0 ? soft(up * (1 + NARROW * off * off * 4) + 0.02) * STRENGTH : soft((y - HORIZON) / (540 - HORIZON)) * BELOW;
-        const [L, A, B] = low[i].map((c, k) => c + (high[i][k] - c) * t);
+        const [L, A, B] = low[i0].map((v, k) => { const lo = v + (low[i0 + 1][k] - v) * f, hi = high[i0][k] + (high[i0 + 1][k] - high[i0][k]) * f; return lo + (hi - lo) * t; });
         const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
         const rgb = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s].map(srgb);
         const grey = 0.213 * rgb[0] + 0.715 * rgb[1] + 0.072 * rgb[2];
@@ -83,12 +156,42 @@ window.heroSky = ({ ease }) => {
       }
     }
     x.putImageData(img, 0, 0);
+    const row = Math.round((S.nav / 2 + drop) / tall * (H - 1)) * W * 4;
+    bar = Array.from({ length: 17 }, (_, n) => { const i = row + Math.round(n / 16 * (W - 1)) * 4; return mix([...img.data.slice(i, i + 3)], SHADE, SHADE[3]); });
   }
+  turn = side;
   const shift = (q) => (1 - ease(0, RISE, q)) * drop;
   return {
-    layout, place: () => S, shift,
-    pan: () => (S.phone ? side * S.view : 0),
+    READY, layout, place: () => S, shift, canvas, dayCanvas, drop: () => drop,
+    light, section: (side) => SECTION[side],
+    // what the nav bar's glass is painted with: the sky it docked on, wherever the page has gone since
+    glass() {
+      const ink = (c, a) => `rgb(${c.map(Math.round).join(' ')}${a ? ` / ${a}` : ''})`;
+      if (!S.phone) return { paint: `linear-gradient(to right, ${bar.map((c, n) => ink(c, GLASS[0] + (GLASS[1] - GLASS[0]) * n / (bar.length - 1))).join(', ')})` };
+      const l = light(), c = mix(bar[0], bar[1], l.day).map((v) => v * (1 - l.dusk));
+      return { paint: ink(c, +(GLASS[0] + (GLASS[1] - GLASS[0]) * l.day).toFixed(3)), solid: ink(c) };
+    },
+    plain: (v) => { plain = v; },   // (true: the change of colour alone; false: moonset, dark, sunrise)
+    turn: (to) => { if (to !== undefined) turn = to; return turn; },   // (0 night, 1 day, and everything between; script.js moves it)
+    SWAP,
+    pan: () => (S.phone && light().side ? S.w - S.view - 1 : 0),   // (1 px short of its end, so no sky shows in the last column)
     side: (to) => { if (to !== undefined) { side = to; try { localStorage.setItem('side', to ? 'day' : 'night'); } catch {} } return side; },
-    render(q) { canvas.style.transform = `translateY(${shift(q)}px)`; rest.style.opacity = String(1 - ease(0.1, 0.42, q)); },
+    render(q) {
+      // the sky, the hero on it (hero-options.js) and its reflection under it move as one piece, or they come apart at the waterline (Rishav, 2026-12-24: the hero
+      // went up and its reflection down into the next section, a glitch)
+      canvas.style.transform = below.style.transform = `translateY(${shift(q)}px)`;
+      if (!S.phone) { document.body.style.background = below.style.backgroundColor = ''; rest.style.opacity = String(1 - ease(0.1, 0.42, q)); navShade.style.opacity = ''; return; }
+      const l = light();
+      dayCanvas.style.transform = canvas.style.transform; dayCanvas.style.opacity = String(l.day);
+      // (below the horizon the sky darkens again, for the water; the opening screen, all sky, has colours of its own there, or a pale band shows across it.
+      // They start from the sky's own colour, so nothing shows where they begin)
+      const down = PHONE_SKY.day.rest.map(([y, c], n, all) => `rgb(${mix(bytes(PHONE_SKY.night.rest[n][1]), bytes(c), l.day).map(Math.round).join(' ')}) ${((y - all[0][0]) / (540 - all[0][0]) * 100).toFixed(2)}%`);
+      ground.style.transform = canvas.style.transform; ground.style.opacity = String(1 - ease(0.02, 0.16, q)); ground.style.background = `linear-gradient(${down.join(', ')})`;   // (gone by the time the hero's foot comes into sight, as its reflection has none of it)
+      dusk.style.opacity = String(l.dusk); glow.style.opacity = String(Math.max(READY, l.glow)); hue.style.opacity = String(q < 0.1 ? Math.max(READY, l.hue) : l.hue);   // (all but invisible, so they are ready)
+      rest.style.opacity = '0'; navShade.style.opacity = String(l.day);
+      // (the section below turns with the sky, night's to day's, and goes dark with the land)
+      document.body.style.background = below.style.backgroundColor = `rgb(${mix(SECTION[0], SECTION[1], l.day).map((v) => Math.round(v * (1 - l.dusk))).join(' ')})`;   // (its colour alone: where it starts is in style.css)
+      if (l.still) { const c = `rgb(${bar[side].map(Math.round).join(', ')})`; if (theme.content !== c) theme.content = c; }   // (the phone's own bar: the nav bar's colour)
+    },
   };
 };

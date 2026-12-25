@@ -1,6 +1,11 @@
 /* The hero after the scroll, across the whole screen. See hero-options.js. */
 .stage { position: fixed; left: 0; will-change: transform; pointer-events: none; }
-.stage > * { position: absolute; max-width: none; will-change: transform, opacity; }
+/* (.pieces: the pictures for this kind of screen, wide or phone: the pieces in .stack, the finished hero over it. .both, while it takes their place:
+   the two added up, one going as the other comes, so nothing shows through) */
+.stage .pieces, .pieces .stack { left: 0; top: 0; width: 100%; height: 100%; will-change: auto; }
+.stage > *, .pieces > *, .stack > * { position: absolute; max-width: none; will-change: transform, opacity; }
+.pieces.both { isolation: isolate; }
+.pieces.both > img { mix-blend-mode: plus-lighter; }
 /* The fog rolls in and the landmarks emerge from the bottom up, each through a soft edge: .edge is two and a half times
    the piece, with a still soft-edged mask; hero-options.js moves .edge one way and the picture the other, so the picture stays
    in place while the edge sweeps across it (only movement: the browser never has to redraw them) */
@@ -27,14 +32,29 @@
   -webkit-mask: var(--cut); mask: var(--cut);
 }
 .sun { --d: calc(var(--u) * 4.8); }
-.sun .halo { width: calc(var(--d) * 7); height: calc(var(--d) * 7); background: radial-gradient(circle, rgb(255 252 235 / 0.6) 0%, rgb(255 245 210 / 0.28) 18%, rgb(220 240 255 / 0.09) 40%, rgb(220 240 255 / 0) 70%); }
-.sun .glow { width: var(--d); height: var(--d); background: radial-gradient(circle, #ffffff 0%, #fffbe8 55%, #fff1c2 100%); box-shadow: 0 0 calc(var(--u) * 1.5) rgb(255 250 225 / 0.95), 0 0 calc(var(--u) * 4) rgb(255 240 190 / 0.6); }
-/* the middle of the finished hero, alone: a soft column between the two sides */
-.stage .middle { overflow: hidden; --cut: linear-gradient(to right, transparent 0%, #000 33.333%, #000 76.19%, transparent 100%); -webkit-mask-image: var(--cut); mask-image: var(--cut); }   /* (as transparent 44%, #000 47.5%, #000 52%, transparent 54.5% of the hero: MIDDLE in hero-options.js) */
-
+/* (white-hot, gold at its rim, a warm glow close to it that lets go early: a gold one reaching further dulls the blue, a yellow one turns green over the blue: Rishav, 2026-12-22) */
+.sun .halo { will-change: opacity; width: calc(var(--d) * var(--spread, 9.5)); height: calc(var(--d) * var(--spread, 9.5)); background: radial-gradient(circle, rgb(255 251 234) 0%, rgb(255 242 205 / 0.74) 10.5%, rgb(250 246 236 / 0.5) 16%, rgb(222 239 255 / 0.36) 25%, rgb(190 224 255 / 0.22) 38%, rgb(170 214 255 / 0.09) 54%, rgb(165 211 255 / 0) 70%); }
+.sun .glow { width: var(--d); height: var(--d); background: radial-gradient(circle, #ffffff 0%, #fffef4 34%, #fff2b8 62%, #ffd769 88%, #ffc648 100%); box-shadow: 0 0 calc(var(--u) * 1) rgb(255 249 218), 0 0 calc(var(--u) * 2.8) rgb(255 226 150 / 0.95), 0 0 calc(var(--u) * 5) rgb(255 236 200 / 0.34); }
+/* phones: the sun low and red, over itself; the warm light it throws over the land as it comes or goes; the stars out from the start */
+.sun .low { width: var(--d); height: var(--d); background: radial-gradient(circle, #ffe2a8 0%, #ffb061 60%, #ff8a4c 100%); box-shadow: 0 0 calc(var(--u) * 2) rgb(255 150 80 / 0.9), 0 0 calc(var(--u) * 6) rgb(255 120 70 / 0.55); opacity: 0; }
+.warm { position: fixed; left: 0; bottom: 0; width: 100%; pointer-events: none; will-change: opacity; background: linear-gradient(to bottom, rgb(255 140 80 / 0), rgb(255 146 88 / 0.2) 38%, rgb(255 128 96 / 0.16)); }
+/* the sky over the hero's two ends, where it is narrower than the screen */
+.end { position: fixed; pointer-events: none; will-change: transform; }
+@media (max-width: 640px) { .stars { animation: stars-in 1.4s ease-out; } }
+@keyframes stars-in { from { opacity: 0; } }
+/* The plane, hovering between the two ranges (hero-options.js places it and flies it in): it rises and sinks, and tilts a little, each in its own time.
+   Both start from rest, and both only move it, so the browser never redraws it */
+.plane { position: fixed; left: 0; top: 0; pointer-events: none; will-change: transform, opacity; }
+.plane i, .plane b { display: block; will-change: transform; animation: plane-floats 7s cubic-bezier(0.37, 0, 0.63, 1) infinite paused; }
+.plane b { animation-name: plane-tilts; animation-duration: 11s; }
+.plane img { display: block; width: 100%; }
+.plane img + img { position: absolute; left: 0; top: 0; opacity: 0; will-change: opacity; }
+.plane.hovering i, .plane.hovering b { animation-play-state: running; }
+@keyframes plane-floats { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15%); } }
+@keyframes plane-tilts { 0%, 100% { transform: rotate(0); } 50% { transform: translateX(2%) rotate(-1.8deg); } }
 /* The line in the sky, centred on the screen between the moon and the sun (on a phone, under the one that shows) */
 .tagline {
-  position: fixed; left: var(--pan, 0px); width: 100vw; top: 0;
+  position: fixed; left: 0; width: 100vw; top: 0;
   margin: 0; padding: 0 12vw; text-align: center; color: #fff;
   font-size: clamp(20px, 2.35vw, 40px); line-height: 1.25; letter-spacing: 0.01em;
   text-shadow: 0 1px 18px rgb(16 22 63 / 0.55), 0 0 2px rgb(16 22 63 / 0.25);
@@ -45,13 +65,13 @@
 .tagline[data-font="2"] { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: clamp(22px, 2.6vw, 44px); }
 .tagline[data-font="3"] { font-family: 'Playfair Display', serif; font-style: italic; }
 .tagline[data-font="4"] { font-family: 'Dancing Script', cursive; font-weight: 500; font-size: clamp(22px, 2.7vw, 46px); }
-@media (max-width: 760px) { .tagline { padding: 0 9vw; } .tagline span { display: inline; } }
+@media (max-width: 640px) { .tagline { padding: 0 9vw; } .tagline span { display: inline; } }
 
 /* the font picker (only with ?font= in the address; delete it once chosen) */
 .font-picker { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgb(16 22 63 / 0.86); }
 .font-picker button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: #fff; font-size: 15px; white-space: nowrap; cursor: pointer; }
 .font-picker button[aria-pressed="true"] { background: #fff; color: #10163F; }
-@media (max-width: 760px) { .font-picker { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); border-radius: 18px; } }
+@media (max-width: 640px) { .font-picker { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); border-radius: 18px; } }
 
 /* ── Life in the finished hero (hero-options.js): each piece placed like the layers; .moving while it may move ── */
 .stage .life { left: 0; top: 0; width: 100%; height: 100%; }
@@ -99,7 +119,7 @@
 .life .fog-drift img.later { animation-delay: 14s; }   /* (waits its turn: started half way through, it showed over the city before the mask that keeps it behind was on, then snapped back) */
 .life .fog-drift img { -webkit-mask-image: linear-gradient(to left, transparent, #000 14%); mask-image: linear-gradient(to left, transparent, #000 14%); }   /* (its right edge soft, so moving left leaves no line; the mask moves with it, nothing redrawn) */
 .life .fog-drift.drifting img { animation-play-state: running; }
+@media (max-width: 640px) { .life .fog-drift img { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }   /* (a phone shows its left end too) */
 /* rolling in from the ocean side (the left), thickening and swelling a little, then thinning away as it goes on */
 @keyframes fog-roll { 0% { transform: translateX(-9%) scaleY(0.94); opacity: 0; } 30% { opacity: 0.62; } 55% { transform: translateX(0.5%) scaleY(1.04); opacity: 0.55; } 100% { transform: translateX(10%) scaleY(1); opacity: 0; } }
 
-.stage .middle img { position: absolute; max-width: none; display: block; }

@@ -20,23 +20,35 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-const [url, out, dpr = '2', want, quality = 86] = process.argv.slice(2);   // (quality: the landmarks', made in context)
+// Phones have pictures of their own, all night or all day (phone-side.mjs): put SIDE=night or SIDE=day before any of the above, with
+// images/hero/phone/night or …/day as the folder (tools/render-phone.sh does them all). Each keeps only its own half, as far as a phone shows.
+import { dressPage, PHONE_QUERY } from './phone-side.mjs';
+const SIDE = process.env.SIDE || '';
+const OWN = { night: ['annapurna', 'hills1', 'hills2', 'hills3', 'water', 'swayambhu', 'night'], day: ['shasta', 'diablo', 'yosemite', 'water', 'fog', 'peaks', 'bay'] }[SIDE];
+const CLIP = { night: 'linear-gradient(to right, #000 46%, transparent 46%)', day: 'linear-gradient(to right, transparent 54%, #000 54%)' }[SIDE] || '';
+const ours = (list) => (OWN ? list.filter((n) => OWN.includes(n)) : list);
+const [asked, out, dpr = '2', want, quality = 86] = process.argv.slice(2), url = SIDE ? `${asked}${asked.includes('?') ? '&' : '?'}${PHONE_QUERY}` : asked;   // (quality: the landmarks', made in context)
 mkdirSync(out, { recursive: true });
 const H = 480;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20)
-const port = 9300 + Math.floor(Math.random() * 600), profile = mkdtempSync(join(tmpdir(), 'hero-'));
-// (the whole landscape is drawn without the graphics card, which runs out of room at 3x and silently leaves Alcatraz, the ferry and the shore out)
-const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', ...(want === 'land' || want === 'context' ? ['--disable-gpu'] : []), '--hide-scrollbars', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
+const profile = mkdtempSync(join(tmpdir(), 'hero-'));
+// (each browser gets a free port from the system and writes it into its own folder: a random one could be another run's, and then both drew in the same page)
+const port = () => { try { return readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return 1; } };
+// (drawn without the graphics card, which runs out of room at 3x and silently leaves Alcatraz, the ferry and the shore out; and the pieces the same way:
+// drawn with it they were a shade crisper and half a point off, so the snow and the rock settled as the finished hero took their place, 2026-12-22)
+const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 try {
   let ws;
-  for (let i = 0; i < 75 && !ws; i++) { try { ws = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page')?.webSocketDebuggerUrl; } catch {} if (!ws) await sleep(200); }
+  for (let i = 0; i < 75 && !ws; i++) { try { ws = (await (await fetch(`http://127.0.0.1:${port()}/json`)).json()).find((t) => t.type === 'page')?.webSocketDebuggerUrl; } catch {} if (!ws) await sleep(200); }
   const sock = new WebSocket(ws); await new Promise((r) => (sock.onopen = r));
-  let id = 0; const wait = new Map();
-  sock.onmessage = (m) => { const d = JSON.parse(m.data); if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
+  let id = 0; const wait = new Map(), handlers = {};
+  sock.onmessage = (m) => { const d = JSON.parse(m.data); if (d.method) handlers[d.method]?.(d.params); if (wait.has(d.id)) { wait.get(d.id)(d); wait.delete(d.id); } };
   const send = (method, params = {}) => new Promise((r) => { const n = ++id; wait.set(n, r); sock.send(JSON.stringify({ id: n, method, params })); });
   const run = async (expression) => { const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails)); return r.result.result.value; };
   await send('Page.enable');
+  if (SIDE) await dressPage(send, (n, f) => (handlers[n] = f), SIDE);
   await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: H, deviceScaleFactor: +dpr, mobile: false });
+  const settle = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
   const load = async (address) => {
   await send('Page.navigate', { url: address });
   const ready = await run(`new Promise((done) => { const t0 = Date.now(); (function tick() {
@@ -46,8 +58,11 @@ try {
   console.log(ready); if (ready !== 'ready') throw new Error('the hero never finished drawing');
   await sleep(1000);   // the last paint
   console.log(await run(`(() => {
+    document.querySelector('.hero .plane')?.remove();   // (the page flies it itself: images/hero/plane.svg)
     document.head.insertAdjacentHTML('beforeend', '<style>html,body{margin:0!important;padding:0!important;overflow:hidden;background:transparent!important}.hero{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important}.hero .scene,.hero .baked{transition:none!important}</style>');
-    const own = { annapurna: 'annapurna', shasta: 'shasta', 'tunnel-view': 'yosemite', 'diablo-back-haze': 'diablo', diablo: 'diablo', fog: 'fog', 'fog-veil': 'fog', water: 'water' };
+    const own = { annapurna: 'annapurna', shasta: 'shasta', 'tunnel-view': 'yosemite', 'diablo-back-haze': 'diablo', diablo: 'diablo',
+      'shasta-airlight': 'shasta', 'far-mist': 'shasta', 'yosemite-airlight': 'yosemite', 'near-mist': 'yosemite',   // (the air between the mountains, each with the one it lies over; 2026-12-25)
+      fog: 'fog', 'fog-veil': 'fog', water: 'water' };
     const night = ['kopan','swayambhunath','boudhanath','boudhanath-fade','ghantaghar','pashupatinath','kaal-bhairav','dharahara','indrapur','pyre-layer'];
     const heavens = ['stars', 'moon-halo', 'moon', 'sun-halo', 'sun'];
     const parts = [];
@@ -81,17 +96,30 @@ try {
     };
     [...document.getElementById('world').children].forEach((c) => walk(c, null));
     window.parts = parts;
-    window.only = (layers) => parts.forEach(([el, l]) => { el.style.display = layers.includes(l) ? '' : 'none'; });
+    const was = window.wasSeen = new Map(parts.map(([el]) => [el, el.style.opacity]));
+    // (what is hidden, by being see-through, keeps its place, but for the sky and what is in it, left out of the finished hero too: with it gone, Chrome drew the groups' filters
+    // in other boxes, and every piece came out a part of a point off the finished hero and a shade crisper, so the snow and the rock settled at the end)
+    const away = ([el, l]) => ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer';
+    window.only = (layers) => parts.forEach((q) => { const [el, l] = q, on = layers.includes(l); el.style.display = on || !away(q) ? '' : 'none'; el.style.opacity = on ? was.get(el) ?? '' : 0; });
     return parts.map(([el, l]) => l + ': ' + (el.id || el.className.baseVal || el.className || el.tagName)).join('\\n');
   })()`));
   };
-  await load(url);
+  // the hero with no lamp lit and no fire burning: for the hills, which come long before the lamps and the pyre do
+  const unlit = `${url}${url.includes('?') ? '&' : '?'}lights.hidden=1&lightPyre.y=-900`;
+  await load(want === 'context' ? unlit : url);
   await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   const ranges = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog'];
-  const settle = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
-  const size = (ratio) => send('Emulation.setDeviceMetricsOverride', { width: 1080, height: H, deviceScaleFactor: ratio, mobile: false });
-  // ends the whole hero hides (behind Yosemite, in the middle's haze, behind Boudhanath), softened so each layer can stand alone
-  const fade = { diablo: 'linear-gradient(to right, #000 80%, transparent 92%)', fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: 'linear-gradient(to right, #000 27%, transparent 34%)' };
+  // ends the whole hero hides (in the middle's haze, behind Boudhanath), softened so each layer can stand alone
+  // (the river's top edge too, which the steps hide in the finished hero: until they came, it was a hard line across the screen, Rishav, 2026-12-24. The
+  // landmarks bring the true edge with them. On a wide screen only on the left: past the middle, `water` is the Pacific and the Bay)
+  const RIVER = 'linear-gradient(to bottom, #000 400px, rgb(0 0 0 / .5) 424px, transparent 445px, rgb(0 0 0 / .05) 450px, rgb(0 0 0 / .2) 456px, rgb(0 0 0 / .5) 463px, rgb(0 0 0 / .8) 470px, #000 478px)';
+  const river = { night: { water: RIVER }, day: {} }[SIDE] || { water: `${RIVER}, linear-gradient(to right, transparent 400px, #000 560px)` };
+  // (Diablo's too until 2026-12-25; it stands in front of Yosemite now, with a right end of its own)
+  const fade = SIDE === 'day' ? {} : { fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: 'linear-gradient(to right, #000 27%, transparent 34%)' };
+  Object.assign(fade, river);
+  // (and the hills' foot on a wide screen, where the sky under it is paler than they are: each fades out softly, but the three together ended in a level edge over the river)
+  const FOOT = 'linear-gradient(to bottom, #000 285px, rgb(0 0 0 / .93) 305px, rgb(0 0 0 / .8) 325px, rgb(0 0 0 / .68) 345px, rgb(0 0 0 / .58) 360px, rgb(0 0 0 / .5) 375px, rgb(0 0 0 / .4) 390px, rgb(0 0 0 / .2) 402px, transparent 413px)';
+  if (!SIDE) Object.assign(fade, { hills1: FOOT, hills2: FOOT, hills3: FOOT });
   const boxes = [];
   let total = 0;
   // saves what is showing, trimmed; x0: the banner x at the picture's left edge
@@ -111,7 +139,8 @@ try {
     boxes.push([file, `left:${pct(l + x0, 1080)};top:${pct(t, H)};width:${pct(r - l, 1080)};height:${pct(b - t, H)}`]);
     console.log(file, Math.round(buf.length / 1024) + ' KB', boxes.at(-1)[1]);
   };
-  const mask = (css) => run(`document.getElementById('hero').style.maskImage = ${JSON.stringify(css || '')}; ${settle}`);
+  const mask = (css) => run(`{ const h = document.getElementById('hero').style; h.maskImage = ${JSON.stringify([CLIP, css].filter(Boolean).join(', '))}; h.maskComposite = ${JSON.stringify(CLIP ? 'intersect, add' : 'add')}; } ${settle}`);
+  if (SIDE) await mask('');
   if (want === 'ambient') {
     const pieces = await run(`(() => {
       const L = document.getElementById('pyre-layer'), g = L.querySelector(':scope > g'), inv = L.getScreenCTM().inverse();
@@ -194,23 +223,36 @@ try {
     if (pieces.traffic) console.log('traffic', JSON.stringify(pieces.traffic.car), pieces.traffic.metres + ' m', pieces.traffic.lanes.map((l) => l.keys.length + ' keys, ' + l.hidden + ' hidden').join('; '));
   } else if (want === 'context') {
     // the landmarks, made in context, over the pieces already in <out> (made alone, as ever, and kept): see the top
-    const below = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'diablo', 'yosemite', 'water', 'fog', 'haze'];   // the page's order, the haze now under the landmarks
-    const marks = ['peaks', 'bay', 'swayambhu', 'night'];
+    const below = ours(['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog', 'water', 'haze']);   // the page's order, the haze now under the landmarks (the water was under the fog here until 2026-12-22: it came in pale and turned blue with the city)
+    const marks = ours(['peaks', 'bay', 'swayambhu', 'night']);
     const shot = async () => (await send('Page.captureScreenshot', { format: 'png' })).result.data;
     const prev = JSON.parse(readFileSync(join(out, 'boxes.json'), 'utf8')), d = +dpr;
     const file = (n) => readFileSync(join(out, `${n}.webp`)).toString('base64');
     const pct = (v, of) => +(v / of * 100).toFixed(3) + '%';
+    // (the hills first, unlit, for those made again further down: made from the lit hero, the lamps' and the fire's light lay on them in orange smudges before any had come)
+    const plain = {};
+    for (const n of below.filter((b) => b.startsWith('hills'))) { await run(`only(${JSON.stringify([n])}); ${settle}`); await mask(fade[n]); plain[n] = await shot(); }
+    await load(url); await mask('');
     const own = {};
     for (const n of marks) { await run(`only(${JSON.stringify([n])}); ${settle}`); own[n] = await shot(); }
     // the sky behind (the page draws its own, the same)
     await run(`only(['sky']); ${settle}`); const skyShot = await shot();
     // the finished hero, as land is made
-    await run(`parts.forEach(([el, l]) => { el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
+    await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
     const all = await shot();
     await run(`window.W = innerWidth * devicePixelRatio; window.Hh = innerHeight * devicePixelRatio;
       window.pixels = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
       window.data = (img, box) => { const c = new OffscreenCanvas(W, Hh), g = c.getContext('2d'); if (box) g.drawImage(img, box[0] * W, box[1] * Hh, box[2] * W, box[3] * Hh); else g.drawImage(img, 0, 0, W, Hh); return g.getImageData(0, 0, W, Hh).data; };
       window.boxOf = (css) => { const v = Object.fromEntries(css.split(';').filter(Boolean).map((kv) => kv.split(':')).map(([k, x]) => [k, parseFloat(x) / 100])); return [v.left, v.top, v.width, v.height]; };
+      // fills what is not known of a picture (k: 0) from all round it, out of smaller and smaller copies; C channels a point
+      window.fillIn = (v0, k0, w0, h0, C) => { const levels = [{ w: w0, h: h0, v: v0, k: k0 }];
+        while (levels.at(-1).w > 2 && levels.at(-1).h > 2) { const A = levels.at(-1), w = Math.ceil(A.w / 2), h = Math.ceil(A.h / 2), v = new Float32Array(w * h * C), k = new Float32Array(w * h);
+          for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const p = y * A.w + x, q = (y >> 1) * w + (x >> 1), n = A.k[p]; if (!n) continue; k[q] += n; for (let ch = 0; ch < C; ch++) v[q * C + ch] += A.v[p * C + ch] * n; }
+          for (let q = 0; q < w * h; q++) if (k[q]) { for (let ch = 0; ch < C; ch++) v[q * C + ch] /= k[q]; k[q] = Math.min(1, k[q]); }
+          levels.push({ w, h, v, k }); }
+        for (let n = levels.length - 2; n >= 0; n--) { const A = levels[n], B = levels[n + 1], at = (x, y, ch) => B.v[(Math.min(B.h - 1, Math.max(0, y)) * B.w + Math.min(B.w - 1, Math.max(0, x))) * C + ch];
+          for (let y = 0; y < A.h; y++) for (let x = 0; x < A.w; x++) { const p = y * A.w + x, n_ = A.k[p]; if (n_ >= 1) continue; const u = (x - 0.5) / 2, t = (y - 0.5) / 2, x0 = Math.floor(u), y0 = Math.floor(t), fx = u - x0, fy = t - y0;
+            for (let ch = 0; ch < C; ch++) { const f = (at(x0, y0, ch) * (1 - fx) + at(x0 + 1, y0, ch) * fx) * (1 - fy) + (at(x0, y0 + 1, ch) * (1 - fx) + at(x0 + 1, y0 + 1, ch) * fx) * fy; A.v[p * C + ch] = A.v[p * C + ch] * n_ + f * (1 - n_); } A.k[p] = 1; } } };
       window.outs = []; 'ok'`);
     await run(`(async () => { window.T = data(await pixels('data:image/png;base64,${all}')); window.K = data(await pixels('data:image/png;base64,${skyShot}')); })()`);
     // a picture made from pixels: shown on the page and its screenshot taken, as the layers are made
@@ -238,6 +280,13 @@ try {
         let lo = 0, hi = 1; for (let it = 0; it < 14; it++) { const f = (lo + hi) / 2; let o = 1; for (const D of Ds) o *= 1 - f * D[i + 3] / 255; if (1 - o > Ta) hi = f; else lo = f; }
         thin[i / 4] = lo;
       }
+      // (behind the landmarks it cannot be told from the finished hero, which they cover whole: carried on from all round. Taken as it was, the hills stayed dense behind
+      // the golden temple and thinned round it, and its dark ghost, roofs and all, stood there before it came: 2026-12-24)
+      const known = new Float32Array(W * Hh).fill(1), g_ = 3 * devicePixelRatio;
+      for (const b64 of ${JSON.stringify(marks.map((n) => own[n]))}) { const D = data(await pixels('data:image/png;base64,' + b64)), a = new Uint8Array(W * Hh);
+        for (let y = 0; y < Hh; y++) { let till = 0; for (let x = 0; x < W; x++) if (D[(y * W + x) * 4 + 3] >= 8) for (let q = Math.max(till, x - g_); q <= Math.min(W - 1, x + g_); q++) { a[y * W + q] = 1; till = q + 1; } }
+        for (let x = 0; x < W; x++) { let till = 0; for (let y = 0; y < Hh; y++) if (a[y * W + x]) for (let q = Math.max(till, y - g_); q <= Math.min(Hh - 1, y + g_); q++) { known[q * W + x] = 0; till = q + 1; } } }
+      fillIn(thin, known, W, Hh, 1);
       // (smoothed, as the soft ends it thins are: worked out from the pictures, it carried their compression's speckle, and twice their size)
       const r = 4 * devicePixelRatio, I = new Float64Array((W + 1) * (Hh + 1));
       for (let y = 0; y < Hh; y++) { let row = 0; for (let x = 0; x < W; x++) { row += thin[y * W + x]; I[(y + 1) * (W + 1) + x + 1] = I[y * (W + 1) + x + 1] + row; } }
@@ -251,7 +300,8 @@ try {
     })()`);
     // 2. those made again from the hero, as they were made (not from their pictures: a picture of a picture was twice the size), thinned
     for (const n of thin) {
-      await run(`only(${JSON.stringify([n])}); ${settle}`); await mask(fade[n]); const crisp = await shot(); await mask('');
+      if (!plain[n]) { await run(`only(${JSON.stringify([n])}); ${settle}`); await mask(fade[n]); }
+      const crisp = plain[n] || await shot(); await mask('');
       await run(`(async () => { const D = data(await pixels('data:image/png;base64,${crisp}')), [bl, bt, bw, bh] = boxOf(${JSON.stringify(prev[n])}).map((v, j) => Math.round(v * (j % 2 ? Hh : W)));
         const I = new ImageData(bw, bh); for (let y = 0; y < bh; y++) for (let x = 0; x < bw; x++) { const i = (y + bt) * W + x + bl, j = (y * bw + x) * 4; for (let ch = 0; ch < 3; ch++) I.data[j + ch] = D[i * 4 + ch]; I.data[j + 3] = Math.round(D[i * 4 + 3] * thin[i]); }
         outs.length = 0; outs.push({ I, l: bl, t: bt }); })()`);
@@ -264,50 +314,88 @@ try {
       const S = new Float32Array(W * H * 4);
       for (const [n, b64, css] of ${JSON.stringify(below.map((n) => [n, file(n), prev[n]]))}) { const D = data(await pixels('data:image/webp;base64,' + b64), boxOf(css)); for (let i = 0; i < D.length; i += 4) { const a = D[i + 3] / 255; if (!a) continue; for (let ch = 0; ch < 3; ch++) S[i + ch] = D[i + ch] / 255 * a + (1 - a) * S[i + ch]; S[i + 3] = a + (1 - a) * S[i + 3]; } }
       const O = []; for (const n of marks) O.push(data(await pixels('data:image/png;base64,' + ${JSON.stringify(own)}[n])));
-      const R = new Float32Array((W + 1) * (H + 1));
-      for (let y = 0; y < H; y++) { let row = 0; for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, Ta = T[i + 3] / 255; let m = Math.abs(Ta - S[i + 3]); for (let ch = 0; ch < 3; ch++) m = Math.max(m, Math.abs(T[i + ch] / 255 * Ta - S[i + ch])); row += m; R[(y + 1) * (W + 1) + x + 1] = R[y * (W + 1) + x + 1] + row; } }
-      const rad = 3 * devicePixelRatio, apart = (x, y) => { const l = Math.max(0, x - rad), r = Math.min(W, x + rad + 1), t = Math.max(0, y - rad), b = Math.min(H, y + rad + 1); return (R[b * (W + 1) + r] - R[t * (W + 1) + r] - R[b * (W + 1) + l] + R[t * (W + 1) + l]) / ((r - l) * (b - t)); };
-      // whose each pixel is: the topmost landmark it is part of, or the nearest across (they come in together, alike: it only decides the pictures' boxes)
-      const span = O.map((D) => { let l = W, r = 0; for (let i = 3; i < D.length; i += 4) if (D[i] > 8) { const x = ((i - 3) / 4) % W; if (x < l) l = x; if (x > r) r = x; } return [l, r]; });
-      const P = marks.map(() => new Float32Array(W * H * 4)), box = marks.map(() => [W, H, 0, 0]);
-      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-        const i = (y * W + x) * 4, Ba = S[i + 3], Ta = T[i + 3] / 255;
-        let mine = -1, most = 8; O.forEach((D, k) => { if (D[i + 3] >= most) { most = D[i + 3]; mine = k; } });
-        const tp = [0, 1, 2].map((ch) => T[i + ch] / 255 * Ta);
-        if (mine < 0 && apart(x, y) <= 3 / 255) continue;   // (nothing to bring)
-        // (where the sky shows through: as it will look over the sky, which the page draws as the hero does. At least as much more of
-        // it covered as the finished hero covers, then as much more as gets the colour nearest; covering exactly as much left the
-        // water behind the city too light under the fog, and a fixed allowance more darkened the bright sky low over the Bay.
-        // Over what covers it: at least their own shape, and as much more as the change of colour needs)
-        const sk = [0, 1, 2].map((ch) => Ba < 0.995 ? K[i + ch] / 255 * K[i + 3] / 255 : 0), want = tp.map((v, ch) => v + (1 - Ta) * sk[ch]), under = [0, 1, 2].map((ch) => S[i + ch] + (1 - Ba) * sk[ch]);
+      // whose each pixel is: the landmark it is part of (the topmost), or stands right beside (GROW css px: its soft edge); 0: nobody's
+      const GROW = Math.round(2 * devicePixelRatio), zone = new Uint8Array(W * H);
+      O.forEach((D, k) => {
+        const row = new Int32Array(W + 1), across = new Uint8Array(W * H);
+        for (let y = 0; y < H; y++) { for (let x = 0; x < W; x++) row[x + 1] = row[x] + (D[(y * W + x) * 4 + 3] >= 8 ? 1 : 0); for (let x = 0; x < W; x++) across[y * W + x] = row[Math.min(W, x + GROW + 1)] - row[Math.max(0, x - GROW)] > 0 ? 1 : 0; }
+        const col = new Int32Array(H + 1); for (let x = 0; x < W; x++) { for (let y = 0; y < H; y++) col[y + 1] = col[y] + across[y * W + x]; for (let y = 0; y < H; y++) if (col[Math.min(H, y + GROW + 1)] - col[Math.max(0, y - GROW)] > 0) zone[y * W + x] = k + 1; }
+      });
+      for (let p = 0; p < W * H; p++) { let most = 8; O.forEach((D, k) => { if (D[p * 4 + 3] >= most) { most = D[p * 4 + 3]; zone[p] = k + 1; } }); }
+      // what the finished hero has more than the pieces under the landmarks, round them. On average, with its sign: what compression does to fine
+      // detail goes both ways and comes to nothing, a light or a shadow does not. (Taken without it, and in the landmarks' own pictures, it had crumbs of
+      // the snow, the rock, the waterfall and the fog in it, which rose and settled with the city: Rishav, 2026-12-22)
+      const R = [0, 1, 2, 3, 4].map(() => new Float64Array((W + 1) * (H + 1)));
+      for (let y = 0; y < H; y++) { const row = [0, 0, 0, 0, 0]; for (let x = 0; x < W; x++) { const p = y * W + x, i = p * 4, Ta = T[i + 3] / 255; if (!zone[p]) { for (let ch = 0; ch < 4; ch++) row[ch] += (ch < 3 ? T[i + ch] / 255 * Ta : Ta) - S[i + ch]; row[4]++; } for (let ch = 0; ch < 5; ch++) R[ch][(y + 1) * (W + 1) + x + 1] = R[ch][y * (W + 1) + x + 1] + row[ch]; } }
+      const rad = 4 * devicePixelRatio, shift = (x, y) => { const l = Math.max(0, x - rad), r = Math.min(W, x + rad + 1), t = Math.max(0, y - rad), b = Math.min(H, y + rad + 1), v = R.map((Q) => Q[b * (W + 1) + r] - Q[t * (W + 1) + r] - Q[b * (W + 1) + l] + Q[t * (W + 1) + l]); return v[4] ? [v[0] / v[4], v[1] / v[4], v[2] / v[4], v[3] / v[4]] : [0, 0, 0, 0]; };
+      // where there is something to bring: a large piece (a glow, a reflection), or a strong one (a lamp on the hills), not a faint crumb
+      const some = new Uint8Array(W * H), much = new Float32Array(W * H);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x; if (zone[p]) { some[p] = 2; continue; } much[p] = Math.max(...shift(x, y).map(Math.abs)); some[p] = much[p] > 3 / 255 ? 1 : 0; }
+      { const seen = new Uint8Array(W * H), stack = [], least = 900 * devicePixelRatio ** 2;
+        for (let p0 = 0; p0 < W * H; p0++) { if (!some[p0] || seen[p0]) continue; const all = [p0]; let own = false, most = 0; seen[p0] = 1; stack.push(p0);
+          while (stack.length) { const p = stack.pop(), x = p % W; if (some[p] === 2) own = true; most = Math.max(most, much[p]); for (const q of [x ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W]) if (q >= 0 && q < W * H && some[q] && !seen[q]) { seen[q] = 1; stack.push(q); all.push(q); } }
+          if (!own && all.length < least && most < 8 / 255) for (const p of all) some[p] = 0; } }
+      // (where the sky shows through: as it will look over the sky, which the page draws as the hero does. At least as much more of
+      // it covered as the finished hero covers, then as much more as gets the colour nearest; covering exactly as much left the
+      // water behind the city too light under the fog, and a fixed allowance more darkened the bright sky low over the Bay.
+      // Over what covers it: at least their own shape, and as much more as the change of colour needs)
+      const over = (i, tp, Ta, B, Ba, shape, set = -1) => {   // (set: how much it covers, when that is decided already)
+        const sk = [0, 1, 2].map((ch) => Ba < 0.995 ? K[i + ch] / 255 * K[i + 3] / 255 : 0), want = tp.map((v, ch) => v + (1 - Ta) * sk[ch]), under = [0, 1, 2].map((ch) => B[i + ch] + (1 - Ba) * sk[ch]);
         let a;
-        if (Ba < 0.995) {
+        if (set >= 0) a = set;
+        else if (Ba < 0.995) {
           const miss = (z) => { let e = 0; for (let ch = 0; ch < 3; ch++) { const g = Math.min(z, Math.max(0, want[ch] - (1 - z) * under[ch])); e += Math.abs(want[ch] - g - (1 - z) * under[ch]); } return e; };
           let best = Math.max(0, (Ta - Ba) / (1 - Ba)), least = miss(best) - 0.002;   // (a shade's worth in favour of covering what it covers)
           for (let z = best; z <= 1; z += 1 / 64) { const e = miss(z); if (e < least) { least = e; best = z; } }
           a = best;
         } else {
-          a = mine < 0 ? 0 : O[mine][i + 3] / 255;
-          for (let ch = 0; ch < 3; ch++) { const bp = S[i + ch], cp = tp[ch]; if (cp < bp - 0.012 && bp > 0) a = Math.max(a, (bp - cp) / bp); if (cp > bp + 0.012 && bp < 1) a = Math.max(a, (cp - bp) / (1 - bp)); }
+          a = shape;
+          for (let ch = 0; ch < 3; ch++) { const bp = B[i + ch], cp = tp[ch]; if (cp < bp - 0.012 && bp > 0) a = Math.max(a, (bp - cp) / bp); if (cp > bp + 0.012 && bp < 1) a = Math.max(a, (cp - bp) / (1 - bp)); }
         }
-        a = Math.round(Math.min(1, a) * 255) / 255; if (a < 0.004) continue;
-        if (mine < 0) { let near = 1e9; span.forEach(([l, r], k) => { const dd = x < l ? l - x : x > r ? x - r : 0; if (dd <= near) { near = dd; mine = k; } }); }
-        const Q = P[mine]; for (let ch = 0; ch < 3; ch++) Q[i + ch] = Math.min(a, Math.max(0, want[ch] - (1 - a) * under[ch])); Q[i + 3] = a;
-        const b = box[mine]; if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y;
+        a = Math.round(Math.min(1, a) * 255) / 255; if (a < 0.004) return null;
+        return [...[0, 1, 2].map((ch) => Math.min(a, Math.max(0, want[ch] - (1 - a) * under[ch]))), a];
+      };
+      const P = [...marks, 'light'].map(() => new Float32Array(W * H * 4)), light = P[marks.length], box = P.map(() => [W, H, 0, 0]);
+      const grow = (b, x, y) => { if (x < b[0]) b[0] = x; if (y < b[1]) b[1] = y; if (x > b[2]) b[2] = x; if (y > b[3]) b[3] = y; };
+      // 'light': all that is no landmark's own, the light, shade and reflections round them and on what is behind. It fades in with them but stands still…
+      const raw = new Float32Array(W * H), aim = (p, x, y) => {
+        const i = p * 4, Ba = S[i + 3]; if (!some[p]) return [[S[i], S[i + 1], S[i + 2]], Ba];
+        let Ta = T[i + 3] / 255; const tp = [0, 1, 2].map((ch) => T[i + ch] / 255 * Ta);
+        // (a slight change: smoothed, so it brings no speckle; more and more as it is where it is stronger)
+        const v = Math.min(1, Math.max(0, (much[p] * 255 - 5) / 7)), D = shift(x, y); if (v < 1) { for (let ch = 0; ch < 3; ch++) tp[ch] = S[i + ch] + D[ch] + (tp[ch] - S[i + ch] - D[ch]) * v; Ta = Math.min(1, Math.max(0, Ba + D[3] + (Ta - Ba - D[3]) * v)); for (let ch = 0; ch < 3; ch++) tp[ch] = Math.min(Ta, Math.max(0, tp[ch])); }
+        return [tp, Ta];
+      };
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = y * W + x; if (zone[p] || !some[p]) continue; const q = over(p * 4, ...aim(p, x, y), S, S[p * 4 + 3], 0); if (q) raw[p] = q[3]; }
+      // (how much it covers, evened out: worked out point by point it jumped from one to the next in the haze and the fog, and the picture's compression made grain of that)
+      const pass = (A, r, most) => { const B = new Float32Array(W * H), C = new Float32Array(W * H);
+        for (const [from, to, step, n, m] of [[A, B, 1, W, H], [B, C, W, H, W]]) for (let l = 0; l < m; l++) for (let k = 0; k < n; k++) { const at = step === 1 ? l * W : l; let v = 0; for (let q = -r; q <= r; q++) { const z = from[at + Math.min(n - 1, Math.max(0, k + q)) * step]; v = most ? Math.max(v, z) : v + z; } to[at + k * step] = most ? v : v / (2 * r + 1); } return C; };
+      const even = pass(pass(raw, 2 * devicePixelRatio, true), 3 * devicePixelRatio, false);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const p = y * W + x, a = Math.max(even[p], raw[p]); if (zone[p] || a < 0.004) continue;
+        const q = over(p * 4, ...aim(p, x, y), S, S[p * 4 + 3], 0, a); if (q) light.set(q, p * 4);
+      }
+      // …so it runs on under them, from all round (or, while they rise, its gaps would show as their pale shapes): each gap filled from smaller and smaller copies
+      fillIn(light, Float32Array.from(zone, (z) => (z ? 0 : 1)), W, H, 4);
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, a = light[i + 3]; if (a < 0.004) { light[i] = light[i + 1] = light[i + 2] = light[i + 3] = 0; continue; } grow(box[marks.length], x, y); for (let ch = 0; ch < 4; ch++) S[i + ch] = light[i + ch] + (1 - a) * S[i + ch]; }
+      // the landmarks, over all that
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const p = y * W + x, i = p * 4, k = zone[p] - 1; if (k < 0) continue;
+        const Ta = T[i + 3] / 255, q = over(i, [0, 1, 2].map((ch) => T[i + ch] / 255 * Ta), Ta, S, S[i + 3], O[k][i + 3] >= 8 ? O[k][i + 3] / 255 : 0);
+        if (q) { P[k].set(q, i); grow(box[k], x, y); }
       }
       const dp = devicePixelRatio; outs.length = 0;
-      for (const [k, n] of marks.entries()) {
+      for (const k of P.keys()) {
         let [l, t, r, b] = box[k]; l = Math.floor(Math.max(0, l - 2) / dp) * dp; t = Math.floor(Math.max(0, t - 2) / dp) * dp; r = Math.min(W, Math.ceil((r + 3) / dp) * dp); b = Math.min(H, Math.ceil((b + 3) / dp) * dp);
         const w = r - l, h = b - t, I = new ImageData(w, h), p = I.data, Q = P[k];
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = ((y + t) * W + x + l) * 4, j = (y * w + x) * 4, a = Q[i + 3]; if (!a) continue; for (let ch = 0; ch < 3; ch++) p[j + ch] = Math.round(Q[i + ch] / a * 255); p[j + 3] = Math.round(a * 255); }
         outs.push({ I, l, t });
       }
     })()`);
-    for (const [k, n] of marks.entries()) console.log(n, Math.round((await picture(k, n, quality)) / 1024) + ' KB', prev[n]);
+    for (const [k, n] of [...marks, 'light'].entries()) console.log(n, Math.round((await picture(k, n, quality)) / 1024) + ' KB', prev[n]);
     // 4. the whole, stacked as the page will stack the pictures, against the finished hero, over the sky
     const check = await run(`(async () => {
       const stack = new OffscreenCanvas(W, Hh), g = stack.getContext('2d');
-      for (const [n, b64, css] of ${JSON.stringify([...below, ...marks].map((n) => [n, file(n), prev[n]]))}) { const v = boxOf(css); g.drawImage(await pixels('data:image/webp;base64,' + b64), v[0] * W, v[1] * Hh, v[2] * W, v[3] * Hh); }
+      for (const [n, b64, css] of ${JSON.stringify([...below, 'light', ...marks].map((n) => [n, file(n), prev[n]]))}) { const v = boxOf(css); g.drawImage(await pixels('data:image/webp;base64,' + b64), v[0] * W, v[1] * Hh, v[2] * W, v[3] * Hh); }
       const Z = g.getImageData(0, 0, W, Hh).data; let worst = 0, sum = 0, cnt = 0, over8 = 0;
       for (let i = 0; i < Z.length; i += 4) { if (T[i + 3] < 8 && Z[i + 3] < 8) continue; for (let ch = 0; ch < 3; ch++) { const sky = K[i + ch] * K[i + 3] / 255, dd = Math.abs(T[i + ch] * T[i + 3] / 255 + sky * (1 - T[i + 3] / 255) - Z[i + ch] * Z[i + 3] / 255 - sky * (1 - Z[i + 3] / 255)); worst = Math.max(worst, dd); sum += dd; cnt++; if (dd > 8) over8++; } }
       const png = new Uint8Array(await (await stack.convertToBlob({ type: 'image/png' })).arrayBuffer()); let bin = ''; for (let j = 0; j < png.length; j += 32768) bin += String.fromCharCode(...png.subarray(j, j + 32768));
@@ -315,15 +403,16 @@ try {
     })()`);
     writeFileSync(join(out, '_stack.png'), Buffer.from(check.stack, 'base64')); writeFileSync(join(out, '_finished.png'), Buffer.from(all, 'base64'));
     console.log('stack vs finished hero, over the sky', check.text);
-    for (const n of [...below, ...marks]) total += readFileSync(join(out, `${n}.webp`)).length;
+    for (const n of [...below, 'light', ...marks]) total += readFileSync(join(out, `${n}.webp`)).length;
     writeFileSync(join(out, 'boxes.json'), JSON.stringify(prev, null, 1));
   } else if (want === 'land') {
     // (and without the pieces the page draws and moves itself: see ambient)
-    await run(`parts.forEach(([el, l]) => { el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
-    await snap(`land-${1080 * dpr}`, 90, 0, false);
-  } else for (const name of ['water', 'haze', 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3']) {
-    // the hills, and Swayambhunath's, without the lamps' light on them, which would glow there before the lamps have come; the finished hero brings it
-    if (name === 'swayambhu') await load(url + (url.includes('?') ? '&' : '?') + 'lights.hidden=1');
+    await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
+    await snap(SIDE ? 'land' : `land-${1080 * dpr}`, 90, 0, Boolean(SIDE));
+    { const f = join(out, 'boxes.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), land: boxes[0][1] }, null, 1)); }
+  } else for (const name of ours(['water', 'haze', 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3'])) {
+    // the hills, and Swayambhunath's, without the lamps' and the fire's light on them, which would glow there before they have come; the finished hero brings it
+    if (name === 'swayambhu') await load(unlit);
     await run(`only(${JSON.stringify([name])})`);
     await mask(fade[name]);
     await snap(name, 86);

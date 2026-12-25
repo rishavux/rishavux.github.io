@@ -124,12 +124,11 @@ a { color: inherit; text-decoration: none; }
   white-space: nowrap;
 }
 .is-docked .lockup { cursor: pointer; }
-/* While the move plays, the pieces get their own layers so they
-   scale smoothly instead of being redrawn each frame; the layers go
-   once it stops, so the docked text is sharp. */
-.is-moving .lockup > *,
-.is-moving .site-nav,
-.is-moving .menu-btn { will-change: transform, opacity; }
+/* The pieces that move have layers of their own from the start, so nothing
+   has to be painted while they move. Docked, once all is still, the lockup's
+   go: its letters are drawn again at their small size, so they are sharp. */
+.site-nav, .menu-btn, .side-btn { will-change: transform, opacity; }
+.is-docked:not(.is-moving) .lockup > * { will-change: auto; }
 
 /* ── Nav bar ──────────────────────────────────────────────
    Level with the docked photo's centre, on the right. script.js
@@ -154,20 +153,49 @@ a { color: inherit; text-decoration: none; }
 }
 .site-nav a:hover { color: var(--nav-ink); background-size: 100% 1.5px; }
 /* ── The hero's sky ── (hero-sky.js) The plain gradient shows only until it is drawn. */
-body { background: #0B0F2C; }   /* the next section's colour, so on a tall screen the space under the hero's area is already that */
-.scene { background: linear-gradient(to right, #02030A, #0F153D 21%, #3F4488 37%, #828AC8 50%, #A3C0EA 62%, #7FB5E8 78%, #1F7AD6); }
+body { background: #0B0F2C; }   /* the next section's colour */
+.scene { background: linear-gradient(to right, #02030A, #0F153D 21%, #3F4488 37%, #828AC8 50%, #97B8EE 62%, #64A5F0 78%, #1158D3); }
 .scene { position: fixed; left: 0; top: 0; overflow: hidden; transform: translate3d(0, 0, 0); will-change: transform; }   /* (its transform makes it the box its pieces are placed in) */
-.scene.panning { transition: transform 1.1s cubic-bezier(0.65, 0, 0.35, 1); }
 .sky { position: fixed; left: 0; will-change: transform; pointer-events: none; }
-/* The next section, empty for now */
-.next { position: relative; min-height: 100vh; background: #0B0F2C; }
+/* phones: the day over the night, the dark between them, and the light on the horizon under the rising or setting sun */
+.phone-sky { display: none; }
+/* Under the hero's area: its foot, mirrored, softer and fainter the deeper it goes, melting into the next section (mirror() in hero-options.js).
+   It moves with the scene; the next section, see-through, scrolls over it. */
+.below { position: fixed; left: 0; width: 100%; height: 200vh; padding-top: 2px; z-index: 1; background: #0B0F2C content-box; will-change: transform; pointer-events: none; }   /* (its colour starts 2px down, under the reflection: where the page is shown scaled, the top edge falls between the screen's points, and the dark showed there as a hairline along the waterline) */
+.below .pool { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; }   /* the reflection (hero-options.js), fading with depth */
+.below .warmth { position: absolute; left: 0; top: 0; width: 100%; height: 40vw; opacity: 0; will-change: opacity; background: linear-gradient(to bottom, rgb(255 134 92 / 0.22), rgb(255 134 92 / 0.16) 40%, rgb(255 134 92 / 0)); }   /* (as warm at the waterline as the land is there, with .warm over it and the glow through the water: measured) */
+.below .veil { position: absolute; left: 0; top: 0; width: 100%; will-change: opacity; }
+.below canvas { position: absolute; left: 0; top: 0; width: 100%; will-change: opacity; }
+@media (max-width: 640px) {
+  .scene { background: #0c1238; }
+  .phone-sky { display: block; }
+  .phone-sky > * { opacity: 0; will-change: opacity; pointer-events: none; }
+  .phone-sky .foot { position: fixed; left: 0; width: 100%; }   /* the opening screen's own colours for the lower sky (PHONE_SKY.rest in hero-sky.js) */
+  .phone-sky .dusk { position: fixed; inset: 0 0 auto; height: var(--area); background: #01020a; }
+  .phone-sky .glow { position: fixed; background: radial-gradient(closest-side, rgb(255 190 110 / 0.95), rgb(255 140 84 / 0.72) 24%, rgb(226 98 112 / 0.42) 50%, rgb(122 78 150 / 0.16) 76%, rgb(122 78 150 / 0)); }
+  /* the opening screen's change of colour: violet above, rose low down, the same right across
+     (rose, not gold: gold over the navy turned to brown) */
+  .phone-sky .hue { position: fixed; inset: 0 0 auto; height: var(--area); background: linear-gradient(to bottom, rgb(58 48 142 / 0.55), rgb(104 78 176 / 0.7) 30%, rgb(178 108 176 / 0.78) 54%, rgb(232 138 168 / 0.82) 72%, rgb(248 170 166 / 0.85) 84%); }
+}
+/* The next section, empty for now; its colour is the page's own (body), so the hero's reflection shows through its top */
+.next { position: relative; min-height: 100vh; }
 /* a little deeper at the very top, so the white links read over the day side */
 .nav-shade {
   position: fixed; inset: 0 0 auto; height: calc(var(--nav-rule-top) * 2.6); pointer-events: none;
   background: linear-gradient(to bottom, rgb(8 24 78 / 0.46), rgb(8 24 78 / 0.41) 15%, rgb(8 24 78 / 0.33) 30%, rgb(8 24 78 / 0.21) 48%, rgb(8 24 78 / 0.1) 66%, rgb(8 24 78 / 0.03) 84%, rgb(8 24 78 / 0));   /* (eased, so it has no edge) */
 }
+/* The nav bar's glass, under the photo, the name and the links: clear until the moon or the sun comes up to it, then the colours of the sky the bar docked on, a
+   little see-through, what passes under it diffused. script.js says how much of it there is (--much) and paints it (hero-sky.js, glass()) */
+.nav-glass {
+  position: fixed; inset: 0 0 auto; height: var(--nav-rule-top); z-index: 9; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity 0.18s linear, visibility 0.18s;
+  -webkit-backdrop-filter: blur(16px) saturate(1.35); backdrop-filter: blur(16px) saturate(1.35);
+  box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.1), 0 10px 30px rgb(4 10 40 / 0.12);
+}
+.nav-glass.on { opacity: var(--much); visibility: visible; }
+@media (max-width: 640px) { .menu-open .nav-glass { opacity: 1; visibility: visible; } }
 /* the same behind the name on the opening screen (hero-sky.js fades it) */
-.rest-shade { position: fixed; top: 0; bottom: 0; left: var(--pan, 0px); width: 100vw; pointer-events: none; will-change: opacity; background: radial-gradient(ellipse max(46vw, 420px) 46vh at 52% 47%, rgb(22 34 128 / 0.36), rgb(22 34 128 / 0.32) 30%, rgb(22 34 128 / 0.18) 58%, rgb(22 34 128 / 0.05) 84%, rgb(22 34 128 / 0)); }
+.rest-shade { position: fixed; top: 0; height: var(--area); left: 0; width: 100vw; pointer-events: none; will-change: opacity; background: radial-gradient(ellipse max(46vw, 420px) calc(var(--area) * 0.46) at 52% 47%, rgb(22 34 128 / 0.36), rgb(22 34 128 / 0.32) 30%, rgb(22 34 128 / 0.18) 58%, rgb(22 34 128 / 0.05) 84%, rgb(22 34 128 / 0)); }
 
 .visually-hidden {
   position: absolute;
@@ -210,7 +238,7 @@ body { background: #0B0F2C; }   /* the next section's colour, so on a tall scree
   transform: translateY(-3px) rotate(45deg);
 }
 
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   :root {
     --photo-rest: 128px;
     --photo-dock: 56px;
@@ -223,12 +251,12 @@ body { background: #0B0F2C; }   /* the next section's colour, so on a tall scree
 }
 
 /* ── Menu button (phones only) ─────────────────────────────
-   At 760px and under the links fold behind a hamburger at the top
+   At 640px and under the links fold behind a hamburger at the top
    right, level with the docked photo. script.js slides it in as
    the desktop nav would. Tapped, the links drop down in a white
    panel under the header, and the bars turn into a cross. */
 .menu-btn, .side-btn { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 640px) {
   .menu-btn {
     display: grid;
     place-content: center;
@@ -257,7 +285,8 @@ body { background: #0B0F2C; }   /* the next section's colour, so on a tall scree
   .menu-open .menu-btn span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
   .menu-open .menu-btn span:nth-child(2) { opacity: 0; }
   .menu-open .menu-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-  /* Night or day: the hero's left half or its right (phones only). Beside the menu button; slides in with it. */
+  /* Night or day: the hero's left half or its right (phones only). There from the opening screen on, at the
+     margin; as the menu button slides in, it moves over beside it (script.js). */
   .side-btn {
     display: block; position: fixed;
     top: calc(var(--dock-top) + var(--photo-dock) / 2);
@@ -266,7 +295,7 @@ body { background: #0B0F2C; }   /* the next section's colour, so on a tall scree
     border: 1px solid rgb(255 255 255 / 0.45); border-radius: 14px;
     background: rgb(10 15 45 / 0.35);
     cursor: pointer; z-index: 11;
-    transform: translate(var(--nav-slide), -50%); opacity: 0;
+    transform: translate(37px, -50%);
     -webkit-tap-highlight-color: transparent;
   }
   .side-btn::before { content: ''; position: absolute; inset: -9px -4px; }   /* a 44px tap height */
@@ -276,8 +305,8 @@ body { background: #0B0F2C; }   /* the next section's colour, so on a tall scree
     transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
   }
   .side-btn[aria-pressed="true"] .side-knob { transform: translateX(22px); color: #B8780A; }
-  .side-knob svg { grid-area: 1 / 1; width: 14px; height: 14px; fill: currentColor; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; transition: opacity 0.3s ease; }
-  .side-moon path { stroke: none; }
+  .side-knob svg { grid-area: 1 / 1; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; transition: opacity 0.3s ease; }
+  .side-sun .dot { fill: currentColor; stroke: none; }
   .side-btn[aria-pressed="true"] .side-moon, .side-btn[aria-pressed="false"] .side-sun { opacity: 0; }
   .side-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .menu-btn:focus-visible { outline: 2px solid var(--flag-blue); outline-offset: 2px; }
