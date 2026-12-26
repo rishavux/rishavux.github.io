@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Rishav Gautam — UX Designer</title>
-<meta name="description" content="Rishav Gautam, UX designer — portfolio and case studies." />
+<title>Rishav Gautam — Product Designer</title>
+<meta name="description" content="Rishav Gautam, product designer — portfolio and case studies." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600&family=Inter:wght@400;500&family=Nunito+Sans:wght@600&display=swap" rel="stylesheet" />
 <meta name="theme-color" content="#10163F" />
 <link rel="stylesheet" href="style.css" />
 </head>
@@ -25,6 +25,8 @@
        to the corner; the hero itself comes in after them on the scroll (hero-options.js). Once the hero is in, scrolling on
        carries the whole area up and away, and the next section follows. On phones one side shows at a time, all night
        or all day, and the switch beside the menu turns one into the other: the moon sets, all goes dark, the sun rises. -->
+  <!-- phones: the opening screen's sky, standing still behind the sections and the footer (hero-sky.js) -->
+  <div class="field" aria-hidden="true"></div>
   <div class="scene" id="scene">
     <canvas class="sky" id="sky" aria-hidden="true"></canvas>
     <!-- phones: the day's sky over the night's, the dark between them, the light on the horizon as the sun comes or goes,
@@ -33,21 +35,23 @@
     <div class="nav-shade" aria-hidden="true"></div>
     <div class="below" aria-hidden="true"></div>
     <div class="rest-shade" aria-hidden="true"></div>
+    <!-- the plane that is the opening screen's arrow, and its flight to the hero and back (plane.js) -->
+    <div class="flyer" id="flyer" aria-hidden="true"><i><em class="trail"><s></s><s></s></em><b><span class="sheet"><img alt="" /><img alt="" /></span></b></i></div>
   </div>
 
   <!-- The nav bar's glass: once the page moves on and the moon or the sun comes up to the bar, it keeps the colour it docked in (script.js, tint()) -->
   <div class="nav-glass" id="nav-glass" aria-hidden="true"></div>
 
-  <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, UI / UX Designer">
+  <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, Product Designer">
     <img class="lockup-photo" src="images/profile.jpg" alt="" width="1000" height="1000" />
     <span class="lockup-name">Rishav Gautam</span>
-    <span class="lockup-title">UI / UX Designer</span>
+    <span class="lockup-title"><span class="lockup-box" aria-hidden="true"></span>Product Designer<span class="lockup-place"> | SF Bay Area</span></span>
   </a>
 
-  <!-- The nav bar. Hidden at rest; slides in from the right as the
+  <!-- The nav bar: the page's three sections. Hidden at rest; slides in from the right as the
        lockup lands in the corner (script.js). Home plays back to the
-       opening screen; Projects & About is still to be built. On phones
-       the links fold behind the menu button and drop down under the header. -->
+       opening screen. On phones the links fold behind the menu button
+       and drop down under the header. -->
   <button type="button" class="menu-btn" id="menu-btn" aria-label="Menu" aria-expanded="false" aria-controls="site-nav" inert>
     <span></span><span></span><span></span>
   </button>
@@ -58,21 +62,48 @@
       <svg class="side-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><circle class="dot" cx="12" cy="12" r="2"/></svg>
     </span>
   </button>
+  <!-- What the switch's two ends are, either side of it on the opening screen (phones); the switch says it to screen readers -->
+  <div class="side-words" id="side-words" aria-hidden="true"><span data-side="0">Dark mode</span><span data-side="1">Light mode</span></div>
   <nav class="site-nav" id="site-nav" aria-label="Main" inert>
     <a href="#top">Home</a>
-    <a href="#projects">Projects &amp; About</a>
-    <a href="Rishav-Gautam-Resume.pdf" target="_blank" rel="noopener">Resume <span aria-hidden="true">↗</span><span class="visually-hidden"> (PDF, opens in a new tab)</span></a>
+    <a href="#projects">Projects</a>
+    <a href="#about">About</a>
+    <!-- (phones: the same night/day switch in the menu; script.js puts a copy of #side-btn between the two words) -->
+    <div class="menu-side" id="menu-side"><span data-side="0" aria-hidden="true">Dark mode</span><span data-side="1" aria-hidden="true">Light mode</span></div>
   </nav>
 
+  <!-- The arrow. What shows of it is the plane, in the scene; this is what takes the click (?plane=0: the round arrow) -->
   <button type="button" class="scroll-btn" id="scroll-btn" aria-label="Continue">
     <span class="scroll-chevron" aria-hidden="true"></span>
   </button>
+
+  <!-- What follows the hero: Projects, then About. Only their headings for now. The hero's reflection
+       shows through the top of the first. Neither they nor the footer can be reached until the hero is in (script.js). -->
+  <div class="next" id="next">
+    <section class="part" id="projects" aria-labelledby="projects-title" tabindex="-1">
+      <h2 id="projects-title">Projects</h2>
+    </section>
+    <section class="part" id="about" aria-labelledby="about-title" tabindex="-1">
+      <h2 id="about-title">About</h2>
+    </section>
+  </div>
 </main>
 
-<!-- The next section: empty for now, there to see the hero's proportions against it. -->
-<section class="next" id="next" aria-label="More to come"></section>
+<!-- The contact footer. -->
+<footer class="contact" id="contact">
+  <h2 class="visually-hidden">Contact</h2>
+  <a class="contact-email" href="mailto:rishav.ux@gmail.com">rishav.ux@gmail.com</a>
+  <div class="contact-links">
+    <a href="https://www.linkedin.com/in/rish510/" target="_blank" rel="noopener">LinkedIn<span class="visually-hidden"> (opens in a new tab)</span></a>
+    <a href="https://github.com/rishavux" target="_blank" rel="noopener">GitHub<span class="visually-hidden"> (opens in a new tab)</span></a>
+    <a href="Rishav-Gautam-Resume.pdf" download>Resume <span aria-hidden="true">↓</span><span class="visually-hidden"> (downloads a PDF)</span></a>
+  </div>
+</footer>
 
 <script src="hero-sky.js"></script>
+<script src="plane.js"></script>
 <script src="script.js"></script>
+<!-- For choosing how Projects looks: only with ?projects=1, 2 or 3 -->
+<script>if (/[?&]projects=/.test(location.search)) document.head.append(Object.assign(document.createElement('script'), { src: 'projects-options.js' }));</script>
 </body>
 </html>

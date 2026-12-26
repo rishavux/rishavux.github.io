@@ -34,11 +34,19 @@ const SETTINGS = {
   dockAt: 0.94,      // how far down the track the move is complete
   navFrom: 0.7,      // when the nav bar starts to slide in
   centre: 1,         // 1: at rest, photo to arrow sits in the middle of the screen; 0: near the top
+  plane: 1,          // the plane as the arrow (plane.js); 0, the round arrow, and the plane gliding in over the hero
   hero: 1,           // the hero after the scroll (hero-options.js); 0, only the sky
   form: 3800,        // ms, rest → the whole hero in place (the dock move still takes `down` of it)
+  early: 2000,       // ms: from when the page can be scrolled on, the hero still forming (never before the name has docked); 3800, only once it is whole
   unform: 2500,      // ms, and back
   turn: 4200,        // ms, night → day or back, on phones: the moon sets, it goes dark, the sun rises
   hue: 1800,         // ms, the same on the opening screen, where only the sky's colour changes
+  give: 36,          // px: how far the page gives, at most, when it is scrolled while the hero is still arriving, before it springs back (0: not at all)
+  snap: 9,           // section by section, once docked: how quickly the page goes on to the next (higher: quicker); 0, it scrolls freely
+  hold: 150,         // px: how far one has to scroll before a section lets go (a finger, 0.7 of it)
+  lift: 72,          // px: how far it gives meanwhile, at most
+  planeGap: 2.1,     // the space between the title and the plane at rest, in photo-to-name gaps (1: the same, as the round arrow has)
+  switchUp: 32,      // px, phones: how far the night/day switch sits from the foot of the opening screen
   raise: 0.08,       // then the whole group sits this much higher (share of the screen's height)
 };
 new URLSearchParams(location.search).forEach((v, k) => {
@@ -56,11 +64,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const lockup = document.getElementById('lockup');
   const photo = lockup.querySelector('.lockup-photo');
   const name = lockup.querySelector('.lockup-name');
-  const title = lockup.querySelector('.lockup-title');
+  const title = lockup.querySelector('.lockup-title'), place = title.querySelector('.lockup-place'), box = title.querySelector('.lockup-box');
   const button = document.getElementById('scroll-btn');
   const nav = document.getElementById('site-nav');
-  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), glass = document.getElementById('nav-glass');
-  const scene = document.getElementById('scene'), next = document.getElementById('next');
+  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), words = document.getElementById('side-words'), menuSide = document.getElementById('menu-side'), glass = document.getElementById('nav-glass');
+  const scene = document.getElementById('scene'), below = scene.querySelector('.below'), next = document.getElementById('next'), foot = document.getElementById('contact');
   const phone = matchMedia('(max-width: 640px)');     // phones only: the menu button, the switch, one side at a time
 
   // The menu (phones only): the button opens and closes the
@@ -72,11 +80,12 @@ document.addEventListener('DOMContentLoaded', () => {
     if (menuBtn.getAttribute('aria-expanded') !== String(open)) { menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Menu'); }
     inert(nav, phone.matches ? !open : !document.body.classList.contains('is-docked'));
   }
-  menuBtn.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+  menuBtn.addEventListener('click', () => { clearTimeout(closing); setMenu(!document.body.classList.contains('menu-open')); });
   nav.addEventListener('click', (e) => {
     const link = e.target.closest('a'); if (!link) return;
     if (phone.matches) setMenu(false);
-    if (link.hash === '#top') { e.preventDefault(); play(false); }   // (Home: back to the opening screen, the way the lockup goes)
+    e.preventDefault();
+    if (link.hash === '#top') top(); else goTo(document.querySelector(link.hash));
   });
   addEventListener('click', (e) => { if (!e.target.closest('#site-nav, #menu-btn')) setMenu(false); });
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,33 +93,45 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ── Measure the rest layout and the docked spot ── */
   let m = {}, navH = 0, sideH = 0, slideBy = 0;
   const sky = window.heroSky({ ease });   // the background: the hero's sky (hero-sky.js)
+  const flyer = SETTINGS.plane ? window.openingPlane({ ease }) : null;   // the plane that is the arrow (plane.js)
+  if (flyer) { document.body.classList.add('plane-arrow'); flyer.failed(() => document.body.classList.remove('plane-arrow')); }   // (its picture didn't come: the round arrow)
   let hero = null;   // set once hero-options.js has loaded its pictures
+  // The switch is there twice (phones): on the opening screen, and, once that has gone, in the menu (Rishav, 2026-12-25). One design: the menu's is a copy.
+  const menuSwitch = sideBtn.cloneNode(true); menuSwitch.removeAttribute('id'); menuSide.lastElementChild.before(menuSwitch);
   const labelSide = () => {
-    sideBtn.setAttribute('aria-pressed', String(sky.side() === 1));
-    sideBtn.setAttribute('aria-label', sky.side() ? 'Show Kathmandu by night' : 'Show the Bay by day');
+    for (const el of [sideBtn, menuSwitch]) { el.setAttribute('aria-pressed', String(sky.side() === 1)); el.setAttribute('aria-label', sky.side() ? 'Show Kathmandu by night' : 'Show the Bay by day'); }
+    for (const el of [words, menuSide]) el.classList.toggle('by-day', sky.side() === 1);
   };
+  let sinks = 0;   // (how far on the page is when the hero's foot, and the sky's ground behind it, have gone under the nav bar)
   function measure() {
-    const air = flight && { way: flight.way, at: flight.at() };   // (a new size while it moves: on from the same moment, along the new way)
+    if (forming) flyer?.set('hero');
+    const air = flight && !forming && { way: flight.way, at: flight.at() };   // (a new size while it moves: on from the same moment, along the new way)
     ground();
     [photo, name, title].forEach((el) => { el.style.transform = 'none'; });
     sky.layout();
     const S = sky.place(), room = Math.min(innerHeight, S.h + sky.drop());   // (room: how much of the screen is sky at rest: all of it, but on a tall tablet)
     // (`.below`, under the hero's foot: the hero's reflection, fading into the next section's colour. It starts lower with the hero, by drop())
-    scene.style.width = `${S.view}px`; scene.style.height = `${Math.max(S.h + Math.max(S.height * 0.8, sky.drop() + S.height * 0.3), S.phone ? innerHeight : 0)}px`;
+    scene.style.width = `${S.view}px`; scene.style.height = `${Math.max(S.h + Math.max(S.height * 0.8, sky.drop() + S.height * 0.3), S.phone ? innerHeight * 1.62 : 0)}px`;   // (phones: as far down as .below still has colour, hero-sky.js)
     scene.querySelector('.below').style.top = `${S.h - S.lap}px`;
     scene.style.setProperty('--area', `${room}px`);   // (what is laid over the whole sky is this tall)
-    next.style.marginTop = `${S.h - innerHeight}px`;   // the next section starts right under the hero's area
+    // every section fills the screen (Rishav, 2026-12-25): the hero, with its reflection under it, then the next ones
+    document.documentElement.style.setProperty('--screen', `${innerHeight}px`);
+    next.style.marginTop = `${Math.max(0, S.h - innerHeight)}px`;
     labelSide();
     const css = getComputedStyle(document.documentElement);
     const px = (v) => parseFloat(css.getPropertyValue(v));
+    sinks = Math.min(Math.max(S.h, room), innerHeight) - 2 * px('--dock-top') - px('--photo-dock');   // (room: on an upright tablet the sky's ground ends lower than the hero does)
 
     // At rest, the photo, name, title and arrow together sit in the
     // middle of the screen: as much space above the photo as below
     // the arrow. Then the whole group is raised a little.
     lockup.style.top = '';
+    const gapPN = name.getBoundingClientRect().top - photo.getBoundingClientRect().bottom;
+    // The arrow stands under the title as far as the name under the photo; the plane further down (Rishav), as far as there is room for it and its nod
+    const spare = room - 32 - lockup.offsetHeight - gapPN - button.offsetHeight - (flyer ? flyer.nod(button.offsetWidth) : 0);
+    const under = gapPN + (flyer ? Math.max(0, Math.min(spare, gapPN * (SETTINGS.planeGap - 1))) : 0);
     if (SETTINGS.centre) {
-      const gapPN = name.getBoundingClientRect().top - photo.getBoundingClientRect().bottom;
-      const groupH = lockup.offsetHeight + gapPN + button.offsetHeight;
+      const groupH = lockup.offsetHeight + under + button.offsetHeight;
       const centred = Math.max(16, (room - groupH) / 2);
       const top = Math.max(16, Math.min(centred, 40), centred - SETTINGS.raise * room);   // (raised, but not to within 40px of the edge where there is room: Rishav)
       lockup.style.top = `${top}px`;
@@ -131,7 +152,9 @@ document.addEventListener('DOMContentLoaded', () => {
     // together centred on the photo.
     const dockPhoto = px('--photo-dock');
     const gap = px('--dock-gap');
-    const blockH = N.height * nameScale + T.height * titleScale;
+    const pad = getComputedStyle(title), padX = parseFloat(pad.paddingLeft), padY = parseFloat(pad.paddingTop), tuck = px('--dock-tuck'), boxX = px('--dock-box-x'), boxY = px('--dock-box-y');   // (the title's words stand in a box, which draws in round them as it docks)
+    const text = { width: T.width - padX - parseFloat(pad.paddingRight), height: T.height - 2 * padY };
+    const blockH = N.height * nameScale + text.height * titleScale + 2 * boxY - tuck;
     const dockP = { x: px('--dock-side') + dockPhoto / 2, y: px('--dock-top') + dockPhoto / 2 };
     const dockN = {
       x: dockP.x + dockPhoto / 2 + gap + (N.width * nameScale) / 2,
@@ -149,7 +172,11 @@ document.addEventListener('DOMContentLoaded', () => {
       restHub: { x: (restP.x + restN.x) / 2, y: (restP.y + restN.y) / 2 },
       dockHub: { x: (dockP.x + dockN.x) / 2, y: (dockP.y + dockN.y) / 2 },
       restGap: N.top - P.bottom, room: 0,
+      under: [T.top - N.bottom, boxY - tuck - padY * titleScale], inset: padX * titleScale - boxX,   // (the title under the name, at rest and docked; how far its left side stands out past the box's)
+      draws: [padY - boxY / titleScale, padX - boxX / titleScale], half: place.offsetWidth,   // (how far the box draws in, docked)
+      whole: !phone.matches || dockP.x + dockPhoto / 2 + gap + text.width * titleScale + 2 * boxX + 8 <= menuBtn.offsetLeft + 11,   // (the docked title clears the menu button's bars, all of it)
     };
+    lockup.classList.toggle('short', !m.whole);
     // The photo swings up round the name while both rise, so in some window shapes it went past its docked height, nearly to the
     // screen's edge (Rishav). How much lower the pair has to go on the way for it never to be nearer the edge than where it lands:
     const least = Math.min(P.top, dockP.y - dockPhoto / 2);
@@ -157,10 +184,17 @@ document.addEventListener('DOMContentLoaded', () => {
     while (highest() < least - 0.5 && m.room < 160) m.room += 2;
 
     // The arrow sits under the title at rest.
-    button.style.transform = `translate(${restN.x - 32}px, ${T.bottom + (N.top - P.bottom)}px)`;   // the same gap as photo to name
+    button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
 
     navH = (phone.matches ? menuBtn : nav).offsetHeight; sideH = sideBtn.offsetHeight; slideBy = px('--nav-slide');
-    hero?.layout();
+    // Phones: on the opening screen the switch stands at the foot of the screen, in the middle (Rishav). In a window too low
+    // for it to fit under the arrow there, at the right margin instead.
+    const sideTop = innerHeight - SETTINGS.switchUp - sideH, fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
+    m.side = { x: fits ? (S.view - sideBtn.offsetWidth) / 2 - sideBtn.offsetLeft : S.view - px('--dock-side') - sideBtn.offsetWidth - sideBtn.offsetLeft, y: sideTop - sideBtn.offsetTop };
+    m.words = { x: (S.view - words.offsetWidth) / 2, y: sideTop + (sideH - words.offsetHeight) / 2 }; words.classList.toggle('alone', !fits);   // (its two words, either side; at the margin there is no room for them)
+    const behind = (x, y, w, h) => [x - 4, y - 3, x + w + 4, y + h + 3].map(Math.round);
+    hero?.layout(phone.matches ? [behind(T.left + padX, T.top + padY, text.width, text.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])] : []);
+    if (flyer) { flyer.light(dark()); flyer.layout({ x: restN.x, y: T.bottom + under + button.offsetHeight / 2, long: button.offsetWidth }, hero?.hover()); }
     if (air) fly(air.way, air.at);
     render(progress());
   }
@@ -168,7 +202,7 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ── How far the scroll has got (0 → 1) ── */
   const END = () => track.offsetHeight - innerHeight;   // where the hero is all in; past it the page scrolls by hand into the next section
   function progress() {
-    return clamp01(scrollY / END() / SETTINGS.dockAt);
+    return docked ? (forming ? forming.q : 1) : clamp01(scrollY / END() / SETTINGS.dockAt);
   }
 
   // Where the photo and the name are at a given p: their centres, sizes and the arm between them
@@ -208,43 +242,83 @@ document.addEventListener('DOMContentLoaded', () => {
     if (paint !== inked) { inked = paint; glass.style.background = paint; nav.style.backgroundColor = solid || ''; }   // (the phone's menu, let down from the bar, in the bar's colour)
   }
 
+  /* ── A little give ── (Rishav, 2026-12-25)
+     While the hero arrives, scrolling can't take the page anywhere yet, and doing nothing at all with it felt stiff, like a page that
+     hangs. So the page gives: it lifts a little under the scroll, less the further it goes, and springs back when that stops; the arrival plays
+     on untouched. Should the page still be pushed as the hero lands, the lift simply becomes the start of the real scroll (play()). */
+  let give = 0, speed = 0, pull = 0, finger = false, giving = false, pushed = 0;   // (pull: how hard it is being scrolled, running out by itself, unless a finger holds it)
+  // the hero's area, the sections under it and the footer, for how far the page has scrolled and how much it gives
+  function stand() {
+    const sceneAt = `translate3d(0, ${-Math.max(0, scrollY - END()) - give}px, 0)`;
+    if (scene.style.transform !== sceneAt) scene.style.transform = sceneAt;
+    const sunk = String(+(1 - ease(sinks, innerHeight, scrollY - END())).toFixed(3));   // (what is under the hero's foot, its reflection, goes as its waterline passes under the nav bar: any sooner and a line would show there. Every section then stands on the same plain ground)
+    if (below.style.opacity !== sunk) below.style.opacity = sunk;
+    const by = give ? `0 ${-give}px` : '';
+    for (const el of [next, foot]) if (el.style.translate !== by) el.style.translate = by;
+  }
+  function push(by, held) {
+    if (!SETTINGS.give || reduceMotion) return;
+    pull = held ? by : Math.min(700, pull + by); finger = Boolean(held); pushed = performance.now();
+    if (giving) return;
+    giving = true;
+    let last = pushed;
+    requestAnimationFrame(function step(now) {
+      const dt = Math.min(33, Math.max(0, now - last)) / 1000, w = 15; last = now;
+      if (!finger) pull *= Math.exp(-dt / 0.16);
+      const want = SETTINGS.give * (1 - Math.exp(-pull / 220));
+      speed += (w * w * (want - give) - 2 * w * speed) * dt; give += speed * dt;   // (a spring that comes to rest without swinging past)
+      if (pull < 1 && Math.abs(give) < 0.2 && Math.abs(speed) < 3) letGo();
+      stand();
+      if (giving) requestAnimationFrame(step);
+    });
+  }
+  function letGo() { give = speed = pull = 0; giving = finger = false; }
+
   /* ── Place everything for a given p ── */
   function render(q) {
-    const sceneAt = `translate3d(0, ${-Math.max(0, scrollY - END())}px, 0)`;
-    if (scene.style.transform !== sceneAt) scene.style.transform = sceneAt;
+    stand();
     sky.render(q);
+    if (flyer) { const there = flyer.at() === 'hero' || (flyer.at() === 'flying' && arriving && flight?.at() >= flyer.FLY.in); flyer.light(dark()); hero?.aloft(there); if (hero) flyer.gone(there); }   // (the hero's own plane takes over as this one gets there)
     hero?.render(q);
     tint();
     const p = dockOf(q);
-    if (!flight) for (const [el, transform, opacity] of places(p)) {   // (in flight, the browser has them)
+    if (!flight) for (const [el, transform, opacity, inset] of places(p)) {   // (in flight, the browser has them)
       if (el.style.transform !== transform) el.style.transform = transform;
       if (opacity !== undefined && el.style.opacity !== String(opacity)) el.style.opacity = String(opacity);
+      if (inset !== undefined && el.style.inset !== inset) el.style.inset = inset;
     }
     // The nav bar (or, on phones, the menu button) can only be reached once docked.
     const other = phone.matches ? nav : menuBtn;
     if (other.style.transform) other.style.transform = other.style.opacity = '';
-    inert(menuBtn, p < 1);
+    inert(menuBtn, p < 1); inert(words, p > 0); inert(sideBtn, p > 0);
     document.body.classList.toggle('is-docked', p >= 1);
     if (p < 1 || !phone.matches) setMenu(false); else inert(nav, !document.body.classList.contains('menu-open'));
     button.style.pointerEvents = p > 0 ? 'none' : 'auto';
+    inert(next, p < 1); inert(foot, p < 1);   // (or the Tab key would jump past the hero into them)
   }
+  const dark = () => (sky.place().phone ? Number((1 - sky.light().day).toFixed(3)) : 0);   // (the moonlit plane, on a phone's night side)
   // How far the dock move has got, of the whole arrival's q (it takes the first `down` ms of it)
   const dockOf = (q) => (hero ? clamp01(q * SETTINGS.form / SETTINGS.down) : q);
   // Where each piece of the dock move is at p: [element, transform, opacity]
   function places(p) {
-    const { travel, ps, ns, ts, r, nw, nh, px, py, nx, ny } = path(p);
+    const { size, travel, ps, ns, ts, r, nw, nh, px, py, nx, ny } = path(p);
     // (from its box at rest to a top-left corner at x, y)
     const to = (rest, x, y, s) => `translate(${(x - rest.left).toFixed(3)}px, ${(y - rest.top).toFixed(3)}px) scale(${s.toFixed(5)})`;
     // Title: under the name; centred at rest, left-aligned docked.
-    const tx = lerp(nx - m.T.width * ts / 2, nx - nw, travel);
+    const tx = lerp(nx - m.T.width * ts / 2, nx - nw - m.inset, travel);
     // The nav bar (or menu button) slides in from the right as the lockup lands.
     const arrive = ease(SETTINGS.navFrom, 1, p);
     return [
       [photo, to(m.P, px - r, py - r, ps)],
       [name, to(m.N, nx - nw, ny - nh, ns)],
-      [title, to(m.T, tx, ny + nh, ts)],
+      [title, to(m.T, tx, ny + nh + lerp(m.under[0], m.under[1], size), ts)],
+      [box, 'none', 1, `${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size + (m.whole ? 0 : m.half * ease(0.45, 0.95, p))).toFixed(2)}px ${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size).toFixed(2)}px`],
       [phone.matches ? menuBtn : nav, `translate(${(slideBy * (1 - arrive)).toFixed(3)}px, ${-navH / 2}px)`, Math.max(READY, arrive)],
-      [sideBtn, `translate(${(37 * (1 - arrive)).toFixed(3)}px, ${-sideH / 2}px)`],   // (at the margin until the menu button comes)
+      // the switch (phones): slides down off the foot of the screen as the scroll starts; from then on it is in the menu
+      [sideBtn, `translate(${m.side.x.toFixed(3)}px, ${(m.side.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)`, p < 0.26 ? 1 : READY],
+      [words, `translate(${m.words.x.toFixed(3)}px, ${(m.words.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)`, p < 0.26 ? 1 : READY],
+      // the title's second half, where there is no room for it beside the switch once docked (small phones): it fades as it comes there
+      [place, 'none', m.whole ? 1 : 1 - ease(0.3, 0.65, p)],
       [button, button.style.transform, 1 - ease(0, 0.04, p)],
     ];
   }
@@ -266,48 +340,181 @@ document.addEventListener('DOMContentLoaded', () => {
     for (let i = 0; i <= STEPS; i++) times.push(a + (b - a) * i / STEPS);
     if (b < 1) times.push(1);
     const at0 = places(p(0)), frames = at0.map(() => []);
-    for (const offset of times) places(p(offset)).forEach(([, transform, opacity], i) => frames[i].push(opacity === undefined ? { offset, transform } : { offset, transform, opacity }));
+    for (const offset of times) places(p(offset)).forEach(([, transform, opacity, inset], i) => frames[i].push(inset !== undefined ? { offset, inset } : opacity === undefined ? { offset, transform } : { offset, transform, opacity }));
     const anims = at0.map(([el], i) => el.animate(frames[i], { duration: ms, fill: 'both' }));
     if (at) anims.forEach((x) => { x.currentTime = at; });
+    if (flyer && hero) flyer.fly(end > start, (at) => sky.shift(clamp01((start + (end - start) * at / ms) / END() / SETTINGS.dockAt)), ms, at, end > start ? null : hero.drift());
     flight = { way, anims, at: () => anims[0].currentTime ?? 0 };
   }
   // …and back to this script (whoever calls it draws the frame next)
   function ground() { const was = flight; flight = null; was?.anims.forEach((x) => x.cancel()); }
 
   /* ── Play the scroll ── */
-  let playing = false, loading = Boolean(SETTINGS.hero), queued = false, late = false;
+  let playing = false, arriving = false, flick = {}, loading = Boolean(SETTINGS.hero), queued = false, late = false;
   let docked = false;   // the hero is all in, and scrolling on is by hand
+  // Once docked, the hero is the top of the page: the track above it, which the arrival is played along, folds away, so no scroll, flick or key can go
+  // back up into the opening screen. Only the photo, name or title in the nav bar does that (Rishav, 2026-12-25): home() unfolds it and plays it back.
+  function dock(v) { if (docked !== v) { docked = v; fold(); } }
+  // The track as tall as the window while docked, or its own height, whatever is on the screen staying where it is
+  function fold() {
+    const past = Math.max(0, scrollY - END());
+    track.style.height = docked ? `${innerHeight}px` : '';
+    wasEnd = END(); if (Math.abs(scrollY - wasEnd - past) > 0.5) scrollTo({ top: wasEnd + past, behavior: 'instant' });
+  }
   function play(toEnd) {
+    if (toEnd && docked) return;
+    if (forming) { forming.rate = 4; forming.then = () => home(); return; }   // (sent back before the hero is whole: that first, quickly)
+    if (!toEnd && !playing) dock(false);
     const end = toEnd ? END() : 0;
-    if (!toEnd && !playing) docked = false;
     if (playing || Math.abs(scrollY - end) < 2) return;
     if (loading && toEnd) { if (!queued) { queued = true; setTimeout(() => { if (loading) { loading = false; play(true); } }, 2500); } return; }   // the hero's pictures are still on their way: wait a moment, then go without
     if (toEnd && hero && phone.matches && !hero.has(sky.side()) && !late) {   // the side just switched to is still on its way: the same
       if (!queued) { queued = true; const t0 = performance.now(); (function look() { if (hero.has(sky.side()) || performance.now() - t0 > 2500) { late = true; queued = false; play(true); late = false; } else setTimeout(look, 60); })(); }
       return;
     }
-    if (reduceMotion) { scrollTo(0, end); return; }
-    playing = true;
+    if (reduceMotion) { flyer?.set(toEnd ? 'hero' : 'rest'); scrollTo(0, end); dock(toEnd); render(progress()); return; }   // (docked: or the sections below could not be scrolled to)
+    playing = true; arriving = toEnd; flick = { from: performance.now(), top: 0, at: 0, over: false };
     const start = scrollY;
     const ms = hero ? (toEnd ? SETTINGS.form : SETTINGS.unform) : toEnd ? SETTINGS.down : SETTINGS.back;
     document.body.classList.add('is-moving');
+    if (flyer && !hero) flyer.set(toEnd ? 'hero' : 'rest');   // (no hero to fly to: it goes, and comes back, at once)
     fly({ start, end, ms });
     const t0 = performance.now();
     requestAnimationFrame(function step(now) {
-      const t = clamp01((flight ? flight.at() : now - t0) / ms);   // (the browser's own clock for the move, so the landscape keeps in step with it)
+      const t = clamp01((flight ? flight.at() : now - t0) / ms);
+      if (toEnd && hero && t < 1 && t * ms >= Math.max(SETTINGS.early, SETTINGS.down, flyer ? flyer.FLY.in : 0)) { release(t * ms, start, end, ms); return; }   // (the browser's own clock for the move, so the landscape keeps in step with it)
       scrollTo(0, start + (end - start) * t);
-      if (t === 1) ground();
+      if (t === 1) { ground(); flyer?.set(toEnd ? 'hero' : 'rest'); }
       render(progress());   // same frame as the scroll, not one behind
       if (t < 1) requestAnimationFrame(step);
-      else { playing = false; docked = toEnd; if (toEnd && Math.abs(scrollY - END()) > 1) scrollTo(0, END());   // (the size changed on the way)
+      else { playing = arriving = false; if (toEnd) { scrollTo(0, END()); dock(true); }
+        if (toEnd) land();
         document.body.classList.remove('is-moving'); }
     });
+  }
+
+  /* ── Let go early ── (Rishav, 2026-12-25: scrolling still met resistance until the hero was whole; "people who try to scroll too fast still get a glimpse of the
+     hero but are able to move to the next section"). Once the name has docked the page is free, and the hero goes on forming by the clock, wherever the page is. */
+  let forming = null;   // (q: how far it has got; rate: how fast it goes on; then: what waits for it)
+  function release(at, start, end, ms) {
+    const q = () => clamp01((start + (end - start) * at / ms) / end / SETTINGS.dockAt);
+    forming = { q: q(), rate: 1, then: null }; playing = arriving = false;
+    flyer?.set('hero'); dock(true); render(forming.q); land();
+    let last = performance.now();
+    requestAnimationFrame(function step(now) {
+      at = Math.min(ms, at + Math.max(0, now - last) * Math.max(forming.rate, 1 + 2.5 * clamp01(scrollY / innerHeight / 0.15)));   // (left early, the rest comes in up to 3.5 times as fast: whole before it is out of sight, its reflection too)
+      last = now; forming.q = q();
+      if (at < ms) { render(forming.q); requestAnimationFrame(step); return; }
+      const f = forming.then; forming = null; ground(); render(1); document.body.classList.remove('is-moving'); f?.();
+    });
+  }
+
+  /* ── Section by section ── (Rishav, 2026-12-25)
+     Once docked, the page rests in one section at a time: the hero, Projects, About, the footer. Scrolled, a section holds on, giving a little (`lift`), and
+     springs back if that is all; scrolled further than `hold`, it lets go and the page snaps on to the next. One spring moves it, so the hold, the way on and
+     the way back are one motion. A section taller than the screen scrolls freely inside, and holds at its two ends. */
+  const parts = [...next.querySelectorAll('.part')];
+  let on = 0, spot = [0, 0];   // the section it rests in, or is on its way to, and from where to where it can stand there
+  let pos = 0, speed2 = 0, aim = 0, stiff = 8, moving = false, load = 0, loaded = 0, held = false, tail = null, then = null, settling = 0;   // (load: how far it has been scrolled against the hold; tail: what is left of the flick that got it going)
+  function sections() {
+    const end = document.documentElement.scrollHeight - innerHeight, y = scrollY;
+    const list = [[0, Math.max(0, sky.place().h - innerHeight)], ...parts.map((el) => { const r = el.getBoundingClientRect(), t = Math.round(r.top + y); return [Math.min(end, t), Math.max(Math.min(end, t), Math.round(Math.min(end, t + r.height - innerHeight)))]; })];
+    if (end > list.at(-1)[1] + 1) list.push([end, end]);   // (the footer, under the last)
+    return list;
+  }
+  function put(y) { scrollTo({ top: y, behavior: 'instant' }); stand(); tint(); }   // (the hero moves in the same frame as the page, not one behind)
+  function run() {
+    if (moving) return;
+    moving = true; pos = scrollY; speed2 = 0;
+    let last = performance.now();
+    requestAnimationFrame(function step(now) {
+      if (!moving) return;
+      const dt = Math.min(0.05, Math.max(0, now - last) / 1000); last = now;
+      if (load && !held && now - loaded > 90) { load *= Math.exp(-dt / 0.09); if (Math.abs(load) < 2) load = 0; lean(); }
+      const x = pos - aim, c = speed2 + stiff * x, e = Math.exp(-stiff * dt);   // (a spring that comes to rest without swinging past, worked out exactly, however long the frame)
+      pos = aim + (x + c * dt) * e; speed2 = (speed2 - stiff * c * dt) * e;
+      const there = !load && !held && Math.abs(pos - aim) < 0.4 && Math.abs(speed2) < 6;
+      if (there) { pos = aim; moving = false; }
+      put(pos);
+      if (moving) requestAnimationFrame(step); else { const f = then; then = null; f?.(); }
+    });
+  }
+  // how far the section gives under what it is scrolled by: less the further it goes
+  function lean() { aim = (load > 0 ? spot[1] : load < 0 ? spot[0] : Math.min(spot[1], Math.max(spot[0], aim))) + Math.sign(load) * SETTINGS.lift * (1 - Math.exp(-Math.abs(load) / SETTINGS.hold)); }
+  // on to section i: to its top, or, coming up from below, to its foot
+  function go(i, up = false, done = null) {
+    const list = sections(); on = Math.min(list.length - 1, Math.max(0, i)); spot = list[on];
+    load = 0; held = false; then = done; aim = spot[up ? 1 : 0]; stiff = SETTINGS.snap || 9;
+    if (reduceMotion) { moving = false; put(aim); then = null; done?.(); } else if (!moving && Math.abs(scrollY - aim) < 1) { then = null; done?.(); } else run();
+  }
+  // scrolled against the hold by d more (or, by a finger, `all` of it so far); true once it has let go
+  function against(d, finger = false) {
+    const list = sections(), way = Math.sign(d); spot = list[on]; then = null;
+    if (!list[on + way]) { load = 0; if (moving) lean(); return false; }   // (nothing more that way)
+    if (!moving && performance.now() - loaded > 400) load = 0;
+    load = finger ? d : (Math.sign(load) === way ? load : 0) + d; loaded = performance.now(); held = finger;
+    if (Math.abs(load) >= SETTINGS.hold * (finger ? 0.7 : 1)) { go(on + way, way < 0); return true; }
+    if (!reduceMotion) { stiff = finger ? 26 : 16; lean(); run(); }
+    return false;
+  }
+  // is there more of this section to see that way, before its end? (px)
+  function room(way) { spot = sections()[on]; return moving ? 0 : way > 0 ? spot[1] - scrollY : scrollY - spot[0]; }
+  function wheel(e) {
+    const d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1), way = Math.sign(d), big = Math.abs(d), now = performance.now();
+    if (!SETTINGS.snap) { moving = false; then = null; return; }
+    if (e.ctrlKey || !d || Math.abs(e.deltaX) > big) return;   // (a pinch on a trackpad; a stroke sideways)
+    // What is left of the flick that let go doesn't count towards the next hold: a trackpad goes on sending that for a second or more, fading evenly. Whatever
+    // comes in harder than it would have by then, or after a pause, is a new push (as shove() has it)
+    if (tail && (now - tail.last > 180 || way !== tail.way)) tail = null;
+    if (tail) {
+      tail.last = now;
+      const rising = now - tail.from < 250, near = !moving || Math.abs(pos - aim) < innerHeight * 0.12;
+      if (rising && big >= tail.top) { tail.top = big; tail.at = now; }
+      if (rising || !near || big <= tail.top * Math.exp(-(now - tail.at) / 350) * 1.3 + 6) { e.preventDefault(); return; }
+      tail = null;
+    }
+    const left = room(way), flicked = () => { tail = { way, top: big, at: now, from: now, last: now }; };
+    if (left > 1) {   // (inside a section taller than the screen: freely, as far as its end)
+      if (big >= left) { e.preventDefault(); put(spot[way > 0 ? 1 : 0]); flicked(); }
+      return;
+    }
+    e.preventDefault();
+    if (against(d)) flicked();
+  }
+  // the hero has just landed: what the page still gives (push()) is where the hold starts from
+  function land() {
+    on = 0; spot = sections()[0]; tail = null; load = 0;
+    if (give < 1 || !SETTINGS.snap) { letGo(); return; }
+    const was = Math.min(give, SETTINGS.lift * 0.6), by = finger; letGo(); put(was);
+    run(); load = -SETTINGS.hold * Math.log(1 - was / SETTINGS.lift); loaded = performance.now(); stiff = by ? 26 : 16; lean();
+    if (by) { const y = lastY, t = loaded; held = true; touch = { y: y + load, x: 0, free: false, done: false, last: { y, t }, before: { y, t } }; }   // (a finger already pushing: the same push goes on)
+  }
+  // Something else has scrolled the page (the keyboard's focus, a search in the page, a section taller than the screen): once that is over, it settles where it is nearest
+  function settle() {
+    if (!docked || playing || moving || !SETTINGS.snap) return;
+    if (touch) { settling = setTimeout(settle, 140); return; }
+    const y = scrollY, list = sections(), off = ([a, b]) => Math.max(a - y, y - b, 0), i = list.reduce((best, s, n) => (off(s) < off(list[best]) ? n : best), 0);
+    if (off(list[i]) < 1) { on = i; spot = list[i]; } else go(i, y > list[i][1]);
+  }
+  next.addEventListener('focusin', reach); foot.addEventListener('focusin', reach);
+  function reach(e) { if (!docked || playing) return; const n = parts.findIndex((el) => el.contains(e.target)), i = n < 0 ? sections().length - 1 : n + 1, [a, b] = sections()[i]; if (i !== on && b - a < 1) go(i); }
+
+  // a section, from the nav bar
+  function goTo(part) {
+    if (playing) { setTimeout(() => goTo(part), 80); return; }   // (the links are there before the hero is all in: once it is)
+    if (docked) go(parts.indexOf(part) + 1, false, () => part.focus({ preventScroll: true }));
+  }
+  // Home, in the nav bar: up to the hero, the top of the page
+  function top() { if (docked && !playing) go(0); }
+  // the opening screen: from further down, up to the hero first, so its leaving takes the time it always does
+  function home() {
+    if (docked && !playing && scrollY > 2) go(0, false, () => play(false)); else { moving = false; play(false); }
   }
 
   button.addEventListener('click', () => play(true));
   lockup.addEventListener('click', (e) => {
     e.preventDefault();
-    if (document.body.classList.contains('is-docked')) play(false);
+    if (document.body.classList.contains('is-docked')) home();
   });
 
   // Night or day (phones): the moon sets, all goes dark, the sun rises over the Bay; and the same way back (hero-sky.js, light()).
@@ -316,7 +523,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let turning = false, plain = false;
   function turnTo() {
     if (turning) return;
-    plain = scrollY < 2; sky.plain(plain);
+    plain = !docked && scrollY < 2; sky.plain(plain);
     if (reduceMotion || (!hero && !plain)) { sky.turn(sky.side()); render(progress()); return; }
     turning = true;
     let last = performance.now();
@@ -330,47 +537,102 @@ document.addEventListener('DOMContentLoaded', () => {
       if (sky.turn() !== sky.side()) requestAnimationFrame(step); else turning = false;
     });
   }
-  sideBtn.addEventListener('click', () => { if (playing) return; sky.side(1 - sky.side()); labelSide(); turnTo(); });
+  const choose = (side) => {
+    if (playing || side === sky.side()) return;
+    if (forming) { if (!forming.then) { forming.rate = 4; forming.then = () => choose(side); } return; }   // (the hero not whole yet: that first, quickly)
+    sky.side(side); labelSide(); turnTo();
+  };
+  sideBtn.addEventListener('click', () => choose(1 - sky.side()));
+  words.addEventListener('click', (e) => { const word = e.target.closest('span'); if (word) choose(Number(word.dataset.side)); });
+  // In the menu: once its knob has slid across, the menu closes, as it hangs over the moon and the sun that are changing places
+  let closing = 0;
+  menuSide.addEventListener('click', (e) => {
+    const word = e.target.closest('[data-side]'), was = sky.side(), side = word ? Number(word.dataset.side) : e.target.closest('.side-btn') ? 1 - was : was;
+    if (side === was) return;
+    choose(side); clearTimeout(closing);
+    closing = setTimeout(() => { if (nav.contains(document.activeElement)) menuBtn.focus({ preventScroll: true }); setMenu(false); }, 620);
+  });
 
-  // Hand scrolling is held, and its direction plays the move instead; once the hero is in, scrolling down (and back up, as far
-  // as the hero) is by hand, into the next section.
-  const byHand = (down) => docked && !playing && (down || scrollY > END() + 2);
+  // Hand scrolling is held on the opening screen, and down plays the move instead; once the hero is in, the page scrolls as any page does, the hero its top.
+  const byHand = () => docked && !playing;
+  // Scrolled down while the hero arrives, the page gives a little (push()). But not for what is left of the flick that started it: a trackpad
+  // goes on sending that for a second or more, fading evenly. Whatever comes in harder than it would have by then is a new push.
+  function shove(d) {
+    const now = performance.now();
+    if (now - flick.from < 250) { if (d >= flick.top) { flick.top = d; flick.at = now; } return; }
+    if (d > flick.top * Math.exp(-(now - flick.at) / 350) * 1.3 + 6) flick.over = true;
+    if (flick.over) push(d);
+  }
   addEventListener('wheel', (e) => {
-    if (byHand(e.deltaY > 0)) {
-      // up, in the next section: done here, so it stops exactly at the hero (a smooth scroll would run on into it)
-      if (e.deltaY < 0) { e.preventDefault(); scrollTo({ top: Math.max(END(), scrollY + e.deltaY * (e.deltaMode === 1 ? 40 : 1)), behavior: 'instant' }); }
+    if (byHand()) { wheel(e); return; }
+    e.preventDefault();
+    if (arriving && e.deltaY > 0) shove(e.deltaY * (e.deltaMode === 1 ? 40 : 1));
+    if (e.deltaY >= 4) play(true);
+  }, { passive: false });
+  let touchY = null, lastY = null, touch = null;   // (touch: a finger on the docked page: where it came down, whether the browser scrolls with it (free), whether it has turned the page already (done))
+  for (const by of ['touchend', 'touchcancel']) addEventListener(by, (e) => {
+    finger = false;
+    if (!touch || e.touches.length) return;
+    const { y, last, before, free, done } = touch, gone = y - last.y; touch = null;
+    if (free || done || !byHand()) return;
+    // let go of early, but flicked: that counts as well
+    const pace = (before.y - last.y) / Math.max(8, last.t - before.t), way = Math.sign(gone);
+    if (Math.abs(gone) > 24 && pace * way > 0.3 && performance.now() - last.t < 120 && sections()[on + way]) go(on + way, way < 0);
+    else { held = false; loaded = 0; }
+  }, { passive: true });
+  addEventListener('touchstart', (e) => {
+    touchY = lastY = e.touches[0].clientY;
+    if (!byHand()) { touch = null; return; }
+    if (!SETTINGS.snap) { moving = false; then = null; return; }
+    const t = performance.now(), y = touchY;
+    touch = e.touches.length > 1 ? { free: true } : { y, x: e.touches[0].clientX, free: null, done: false, last: { y, t }, before: { y, t } };
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (byHand()) {
+      if (!SETTINGS.snap || touch?.free) return;
+      if (e.cancelable) e.preventDefault();
+      if (!touch || touch.done) return;   // (it came down while the hero was arriving, or has turned the page: the next one counts)
+      const y = e.touches[0].clientY, gone = touch.y - y, t = performance.now();
+      if (touch.free === null) { if (!gone) return; if (room(Math.sign(gone)) > 1) { touch.free = true; return; } touch.free = false; }
+      if (t - touch.before.t > 90) touch.before = touch.last;
+      touch.last = { y, t };
+      if (gone) touch.done = against(gone, true);
       return;
     }
-    e.preventDefault();
-    if (Math.abs(e.deltaY) >= 4) play(e.deltaY > 0);
-  }, { passive: false });
-  let touchY = null;
-  addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY; }, { passive: true });
-  addEventListener('touchmove', (e) => {
-    if (!e.target.closest('a, button') && !(docked && !playing)) e.preventDefault();
+    if (!e.target.closest('a, button')) e.preventDefault();
     if (touchY === null) return;
     const dy = touchY - e.touches[0].clientY;
-    if (byHand(dy > 0)) return;
-    if (Math.abs(dy) > 30) { play(dy > 0); touchY = null; }
+    lastY = e.touches[0].clientY;
+    if (arriving) { push(Math.max(0, dy) * 1.4, true); return; }   // (a new finger while the hero arrives: the page follows it a little; the one that started it is done with, touchY null)
+    if (dy > 30) { play(true); touchY = null; }
   }, { passive: false });
   addEventListener('keydown', (e) => {
-    if (['ArrowDown', 'PageDown', ' '].includes(e.key) && e.target.tagName !== 'BUTTON') { if (byHand(true)) return; e.preventDefault(); play(true); }
     if (e.key === 'Escape') { setMenu(false); return; }
-    if (['ArrowUp', 'PageUp', 'Home'].includes(e.key)) { if (e.key !== 'Home' && byHand(false)) return; e.preventDefault(); play(false); }
+    const press = e.key === ' ' && e.target.closest?.('a, button'), down = ['ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !e.shiftKey), up = ['ArrowUp', 'PageUp'].includes(e.key) || (e.key === ' ' && e.shiftKey);
+    if (press || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (byHand()) {
+      if (!SETTINGS.snap) return;
+      if (e.key === 'Home') { e.preventDefault(); go(0); } else if (e.key === 'End') { e.preventDefault(); go(9); }
+      else if ((down || up) && room(down ? 1 : -1) <= 1) { e.preventDefault(); if (!e.repeat || !moving) go(on + (down ? 1 : -1), up); }
+      return;
+    }
+    if (down || e.key === 'End') { e.preventDefault(); play(true); }
+    if (up || e.key === 'Home') e.preventDefault();
   });
 
   addEventListener('scroll', () => {
-    if (playing) return;   // play() has already drawn this frame, for this very scroll position (drawing it twice cost time)
-    if (docked && scrollY < END() - 1) scrollTo(0, END());   // scrolling back up by hand stops at the hero; the next stroke plays it back
+    if (playing || moving) return;   // play() and run() have already drawn this frame, for this very scroll position (drawing it twice cost time)
     render(progress());
+    if (docked) { clearTimeout(settling); settling = setTimeout(settle, 140); }
   }, { passive: true });
   // A new size (a tablet turned round): the scroll distance changes with it, so stay where the page was: at the hero, or as far into the next section.
   let wasEnd = END(), wasWide = innerWidth;
   addEventListener('resize', () => {
-    const past = scrollY - wasEnd, turned = innerWidth !== wasWide;
+    const turned = innerWidth !== wasWide, inside = moving ? 0 : Math.max(0, scrollY - spot[0]);
+    if (docked) track.style.height = `${innerHeight}px`;
     measure();
     wasEnd = END(); wasWide = innerWidth;
-    if (docked && !playing && (past <= 2 || turned)) { scrollTo(0, wasEnd + (past > 2 ? past : 0)); render(progress()); }
+    if (docked && !playing) { spot = sections()[on] || spot; moving = false; load = 0; put(turned ? spot[0] : Math.min(spot[1], spot[0] + inside)); render(progress()); }   // (still in the same section)
   });
   document.fonts.ready.then(measure);
   if (SETTINGS.hero) {

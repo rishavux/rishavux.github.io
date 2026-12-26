@@ -49,7 +49,12 @@
 .plane b { animation-name: plane-tilts; animation-duration: 11s; }
 .plane img { display: block; width: 100%; }
 .plane img + img { position: absolute; left: 0; top: 0; opacity: 0; will-change: opacity; }
-.plane.hovering i, .plane.hovering b { animation-play-state: running; }
+.plane .trail { left: calc(var(--m) * 33.83); top: calc(var(--m) * 16.09); rotate: -6.2deg; }   /* (the contrail: style.css; as plane.js leaves it, ROLL.from) */
+.plane .trail s { translate: 0 calc(var(--m) * -1.9); } .plane .trail s + s { translate: 0 calc(var(--m) * 7); }
+.plane .trail s { animation: trail-hovers 5s cubic-bezier(0.37, 0, 0.63, 1) infinite paused; }
+.plane .trail s + s { animation-duration: 6.3s; }
+@keyframes trail-hovers { 0%, 100% { transform: none; opacity: 1; } 50% { transform: scaleX(0.84); opacity: 0.72; } }
+.plane.hovering i, .plane.hovering b, .plane.hovering .trail s { animation-play-state: running; }
 @keyframes plane-floats { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15%); } }
 @keyframes plane-tilts { 0%, 100% { transform: rotate(0); } 50% { transform: translateX(2%) rotate(-1.8deg); } }
 /* The line in the sky, centred on the screen between the moon and the sun (on a phone, under the one that shows) */

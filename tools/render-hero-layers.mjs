@@ -29,7 +29,7 @@ const CLIP = { night: 'linear-gradient(to right, #000 46%, transparent 46%)', da
 const ours = (list) => (OWN ? list.filter((n) => OWN.includes(n)) : list);
 const [asked, out, dpr = '2', want, quality = 86] = process.argv.slice(2), url = SIDE ? `${asked}${asked.includes('?') ? '&' : '?'}${PHONE_QUERY}` : asked;   // (quality: the landmarks', made in context)
 mkdirSync(out, { recursive: true });
-const H = 480;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20)
+const H = 600;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20), and its --foot (120 since 2026-12-25; it was 480)
 const profile = mkdtempSync(join(tmpdir(), 'hero-'));
 // (each browser gets a free port from the system and writes it into its own folder: a random one could be another run's, and then both drew in the same page)
 const port = () => { try { return readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return 1; } };
@@ -86,7 +86,7 @@ try {
       add(el, id === 'middle-haze' ? 'haze' : own[id] || (id === 'swayambhunath' ? 'swayambhu' : el.tagName === 'use' ? 'fog' : night.includes(id) ? 'night' : side ? (side === 'night' ? 'night' : 'bay') : 'finish'));
     };
     // (groups that only carry a filter, a mask or a side's scale are walked through; their children are the pieces)
-    const wrapper = (el) => ['vivid-world', 'lit-world', 'water-gap-wrap', 'east-melt-wrap'].includes(el.id) || el.id.endsWith('-light') || el.classList.contains('side-night') || el.classList.contains('side-day');
+    const wrapper = (el) => ['vivid-world', 'lit-world', 'water-gap-wrap', 'east-melt-wrap'].includes(el.id) || el.id.endsWith('-light') || el.id.endsWith('-fading') || el.classList.contains('side-night') || el.classList.contains('side-day');
     const walk = (el, side) => {
       // Twin Peaks with its tower rises by itself; the low blocks at its foot come with the city
       if (el.id === 'twin-peaks') return [...el.children].forEach((c) => add(c, c.id === 'south-blocks' ? 'bay' : 'peaks'));
@@ -95,6 +95,8 @@ try {
       [...el.children].forEach((c) => walk(c, s));
     };
     [...document.getElementById('world').children].forEach((c) => walk(c, null));
+    // (what stands on the bank, upside down in the river: with the landmarks, or the fire shone in the water before there was one, 2026-12-25)
+    const mirror = document.getElementById('water-river-mirror'); if (mirror) add(mirror, 'finish');
     window.parts = parts;
     const was = window.wasSeen = new Map(parts.map(([el]) => [el, el.style.opacity]));
     // (what is hidden, by being see-through, keeps its place, but for the sky and what is in it, left out of the finished hero too: with it gone, Chrome drew the groups' filters
@@ -408,7 +410,16 @@ try {
   } else if (want === 'land') {
     // (and without the pieces the page draws and moves itself: see ambient)
     await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
-    await snap(SIDE ? 'land' : `land-${1080 * dpr}`, 90, 0, Boolean(SIDE));
+    if (+dpr > 2) {
+      // at 3 times the size, in bands, joined afterwards: since the hero is 600 tall, Chrome ran out of room for it whole, and left the river, the bay and more out without a word (2026-12-25)
+      const BANDS = 4, high = H / BANDS, got = [];
+      await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: high, deviceScaleFactor: +dpr, mobile: false });
+      for (let k = 0; k < BANDS; k++) { await run(`{ const s = document.getElementById('hero').style; s.setProperty('height', '${H}px', 'important'); s.setProperty('top', '${-k * high}px', 'important'); } ${settle}`); await sleep(600); got.push((await send('Page.captureScreenshot', { format: 'png' })).result.data); }
+      const whole = await run(`(async () => { const c = new OffscreenCanvas(${1080 * dpr}, ${H * dpr}), x = c.getContext('2d'); let k = 0;
+        for (const b64 of ${JSON.stringify(got)}) x.drawImage(await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), 0, ${high * dpr} * k++);
+        const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); })()`);
+      const buf = Buffer.from(whole, 'base64'); writeFileSync(join(out, `land-${1080 * dpr}.webp`), buf); total += buf.length; boxes.push(['land', 'left:0%;top:0%;width:100%;height:100%']);
+    } else await snap(SIDE ? 'land' : `land-${1080 * dpr}`, 90, 0, Boolean(SIDE));
     { const f = join(out, 'boxes.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), land: boxes[0][1] }, null, 1)); }
   } else for (const name of ours(['water', 'haze', 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3'])) {
     // the hills, and Swayambhunath's, without the lamps' and the fire's light on them, which would glow there before they have come; the finished hero brings it

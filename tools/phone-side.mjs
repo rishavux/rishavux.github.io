@@ -42,6 +42,7 @@ const settings = {
     }
     if (g.diablo) Object.assign(g.diablo, { cutLeft: 505, leftFade: 1, air: 0 });
     if (g.shasta) g.shasta.air = 0;   // (no sunrise beside them here, so none of its air on their west ends)
+    if (g.cityHills) g.cityHills.fadeIn = [540, 560];   // (the hills behind the city whole to the screen's edge)
     if (g.fog) Object.assign(g.fog.bank, { from: 520, fadeFrom: 521, puffs: 206 });
     // (and none of the Bagmati: its dark patches ended in a small hard dash at the Bay's left edge, right on the waterline, 2026-12-24)
     if (g.water) { g.water.river = 0; Object.assign(g.water.middle, { bayFrom: 440, riverFadeFrom: 0, riverFadeTo: 1, split: 0 }); g.water.reflections = g.water.reflections.filter((r) => r.id !== 'pashupatinath'); g.water.body.stops = [[0, '#8db0de', 0.75], [740, '#8db0de', 0.75], [900, '#8db0de', 0]]; }
@@ -49,7 +50,7 @@ const settings = {
     if (g.pacific) g.pacific.hidden = 1;`,
 };
 
-export const PHONE_QUERY = 'waterGap=0&eastMelt=0';
+export const PHONE_QUERY = 'waterGap=0&eastMelt=0&mountainFade=0';   // (mountainFade: Shasta's and Diablo's left ends melt into the dawn on a wide screen only, Rishav, 2026-12-25)
 
 export function dress(url, text, side) {
   const file = new URL(url).pathname.split('/').pop();
@@ -60,10 +61,11 @@ export function dress(url, text, side) {
 SKY_KEYS.splice(0, SKY_KEYS.length, [0, '${horizon}'], [1, '${horizon}']);
 skyPicture = function () {
   if (skyPicture.made) return skyPicture.made;
-  const c = document.createElement('canvas'); c.width = 8; c.height = 540; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 540);
+  const c = document.createElement('canvas'); const high = 540 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--foot')) || 0);   // (its last colour carried on under y 540)
+  c.width = 8; c.height = high; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 540);
   const S = ${JSON.stringify(stops)}, at = (y) => { let i = 0; while (i < S.length - 2 && y > S[i + 1][0]) i++; const t = Math.min(1, Math.max(0, (y - S[i][0]) / (S[i + 1][0] - S[i][0]))); const h = (s) => [1, 3, 5].map((k) => parseInt(s.slice(k, k + 2), 16)); const a = h(S[i][1]), b = h(S[i + 1][1]); return 'rgb(' + a.map((v, k) => v + (b[k] - v) * t).join(' ') + ')'; };
   for (let k = 0; k <= 30; k++) g.addColorStop(k / 30, at(k * 18));
-  x.fillStyle = g; x.fillRect(0, 0, 8, 540); return (skyPicture.made = c.toDataURL('image/png'));
+  x.fillStyle = g; x.fillRect(0, 0, 8, high); return (skyPicture.made = c.toDataURL('image/png'));
 };
 paintSky();
 paintDawn();`);

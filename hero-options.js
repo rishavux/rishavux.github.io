@@ -106,7 +106,7 @@ window.heroOptions = async ({ ease, sky }) => {
   const groups = [];   // each a group that moves together: the element whose being on screen lets it, and how to start or stop it
   let traffic = null, ferry = null;
   const WAKE = 6;   // (the pieces of the ferry's wake)
-  const FERRY_BOX = { left: 62, top: 76, width: 50, height: 22 };   // (% of the hero: the ferry's box)
+  const FERRY_BOX = { left: 62, top: 60.8, width: 50, height: 17.6 };   // (% of the hero: the ferry's box)
   // the ferry's way, in % of the hero, along its waterline: from off the right edge to the Bay Bridge (fading out over the last
   // `fade`, before the near tower), at `speed` % a second, then `gap` seconds before the next comes in
   const FERRY_WAY = { from: 106, to: 72, fade: 3.5, speed: 0.6, gap: 5, enter: 1.8 };
@@ -151,13 +151,13 @@ window.heroOptions = async ({ ease, sky }) => {
       const COLOURS = ['#f6f5f0', '#d4d8de', '#f6f5f0', '#c93a30', '#e8e1d0', '#5d84c4', '#f6f5f0', '#b9bec6', '#e9b949'];   // (light, mostly, to show on the dark road)
       const cars = [];
       T.lanes.forEach((lane, i) => {
-        const n = 4 + (i % 2);   // (cars in the lane)
+        const n = Math.round((4 + (i % 2)) * T.metres / 3240);   // (cars in the lane: as far apart, and as fast, as when the bridge ended at its near tower)
         for (let c = 0; c < n; c++) {
           const el = document.createElement('i'); el.className = 'car'; el.style.background = COLOURS[Math.floor(rnd() * COLOURS.length)];
           road.append(el); cars.push({ el, lane, phase: (c + rnd() * 0.7) / n, anim: null });
         }
       });
-      traffic = { T, cars, duration: 64000 };
+      traffic = { T, cars, duration: 64000 * T.metres / 3240 };
       groups.push({ el: spot, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
     }
     // the ferry: once the hero has arrived it comes in from off the right edge and crosses the near water in a straight line
@@ -180,7 +180,7 @@ window.heroOptions = async ({ ease, sky }) => {
       parts.push({ el: boat });
       ferry = { F, parts };
       const spot = document.createElement('i'); spot.className = 'ferry-spot'; run.append(spot);   // (its lane, to know when it's on screen)
-      spot.style.cssText = `left:${X(FERRY_WAY.to)}%;top:${Y(F.at[1] - 3)}%;width:${((100 - FERRY_WAY.to) / C.width) * 100}%;height:${(5 / C.height) * 100}%`;
+      spot.style.cssText = `left:${X(FERRY_WAY.to)}%;top:${Y(F.at[1] - 2.4)}%;width:${((100 - FERRY_WAY.to) / C.width) * 100}%;height:${(4 / C.height) * 100}%`;
       groups.push({ el: spot, set: (go) => parts.forEach((q) => (go ? q.anim?.play() : q.anim?.pause())) });
     }
     return Promise.all(pics);   // (ready before the hero is)
@@ -213,9 +213,9 @@ window.heroOptions = async ({ ease, sky }) => {
   // the plane (Rishav, 2026-12-22), for their own way from Kathmandu to San Francisco. It glides in from over Kathmandu as the landmarks come, then
   // hovers in the middle of the screen, a little over the two ranges' summits. Drawn by ../migration-hero/tools/make-plane.mjs, in two lights:
   // the dawn's, and the moon's, its windows lit, for a phone's night. The single-screen hero has it in the same place (../migration-hero/style.css)
-  const PLANE = { width: 0.08, least: 74, over: [0.012, 0.034], phone: 0.115, from: [0.2, 0.025] };   // (its width, and how far over the summits (on a phone the second), in shares of the hero's width; never narrower than `least` px; its width on a phone, small and far off (Rishav, 2026-12-24; it was 0.27), and where it comes from, in shares of the screen's)
-  const plane = make('div', 'plane'); plane.innerHTML = '<i><b><img alt="" src="images/hero/plane.svg"><img alt=""></b></i>';
-  const [dawnPlane, nightPlane] = plane.querySelectorAll('img'); let flies = { x: 0, y: 0 };
+  const PLANE = { width: 0.08, least: 74, over: [0.012, 0.034], phone: 0.165, from: [0.2, 0.025] };   // (its width, and how far over the summits (on a phone the second), in shares of the hero's width; never narrower than `least` px; its width on a phone, as large as at rest on the opening screen (Rishav, 2026-12-25; it was 0.27, then 0.115), and where it comes from, in shares of the screen's)
+  const plane = make('div', 'plane'); plane.innerHTML = '<i><b><em class="trail"><s></s><s></s></em><img alt="" src="images/hero/plane.svg"><img alt=""></b></i>';
+  const [dawnPlane, nightPlane] = plane.querySelectorAll('img'); let flies = { x: 0, y: 0 }, aloft = null;   // (aloft: whether this one shows, while plane.js has the other; null: this one alone, gliding in)
   groups.push({ el: plane, set: (go) => plane.classList.toggle('hovering', go) });
   // On very wide, low windows, where the hero is narrower than the screen, its two ends melt away: two still pieces of the page's own sky laid over them (.end), solid outside
   // the hero, thinning over its first and last few hundredths; and over those (.run) what lies level at the edge, carried on to the screen's edge:
@@ -226,23 +226,23 @@ window.heroOptions = async ({ ease, sky }) => {
     const land = S.x && sets.wide?.ready && sets.wide.L.land;
     ends.forEach(({ end, run }, i) => {
       end.style.display = run.style.display = land ? '' : 'none'; if (!land) return;
-      const w = S.x + S.w * HIGH[i], left = i ? S.view - w : 0, top = S.top + S.height * FROM[i], h = S.top + S.height - top;
+      const w = S.x + S.w * HIGH[i], left = i ? S.view - w : 0, top = S.top + S.height * FROM[i], h = S.h - top;
       const W = Math.round(w / 2), H = Math.round(h), ctx = [end, run].map((c) => { c.width = W; c.height = H; c.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px`; return c.getContext('2d', { willReadFrequently: true }); });
-      const from = sky.canvas, kx = from.width / S.view, ky = from.height / (S.top + S.height + sky.drop());
+      const from = sky.canvas, kx = from.width / S.view, ky = from.height / (S.h + sky.drop());
       ctx[0].drawImage(from, left * kx, (top + sky.drop()) * ky, w * kx, h * ky, 0, 0, W, H);
       // each row's colour at the hero's edge, averaged (see-through as it is there)
       const N = 32, t = document.createElement('canvas'); t.width = N; t.height = H;
-      const tx = t.getContext('2d', { willReadFrequently: true }), all = N / TAKE, tall = H / (1 - FROM[i]);
-      tx.drawImage(land, i ? N - all : 0, H - tall, all, tall);   // (whole, the rest falling outside: a picture that comes in several sizes misreports its own)
+      const tx = t.getContext('2d', { willReadFrequently: true }), all = N / TAKE;
+      tx.drawImage(land, i ? N - all : 0, S.top - top, all, S.full);   // (whole, the rest falling outside: a picture that comes in several sizes misreports its own)
       const d = tx.getImageData(0, 0, N, H).data, rows = [];
       for (let y = 0; y < H; y++) { const r = [0, 0, 0, 0]; for (let k = 0; k < N; k++) { const o = (y * N + k) * 4, a = d[o + 3] / 255; r[0] += d[o] * a; r[1] += d[o + 1] * a; r[2] += d[o + 2] * a; r[3] += a; } rows.push(r.map((v) => v / N)); }
-      const row = (v) => Math.round((v - FROM[i]) / (1 - FROM[i]) * H), [a0, a1] = SKIP.map(row);
+      const row = (v) => Math.round((v - FROM[i]) * S.height), [a0, a1] = SKIP.map(row);
       if (i) for (let y = a0 + 1; y < a1; y++) rows[y] = rows[a0].map((v, j) => v + (rows[a1][j] - v) * (y - a0) / (a1 - a0));
       const reach = Math.round(S.height * BLUR[i]);
       for (let y = 0; y < H; y++) {
         const r = [0, 0, 0, 0]; let n = 0;
         for (let k = -reach; k <= reach; k++) { const q = rows[Math.min(H - 1, Math.max(0, y + k))]; q.forEach((v, j) => { r[j] += v; }); n++; }
-        const a = r[3] / n * ease(...LEVEL[i], FROM[i] + (1 - FROM[i]) * y / H);
+        const a = r[3] / n * ease(...LEVEL[i], FROM[i] + y / S.height);
         if (a > 0.003) { ctx[1].fillStyle = `rgb(${r.slice(0, 3).map((v) => v / r[3]).join(' ')} / ${a})`; ctx[1].fillRect(0, y, W, 1); }
       }
       // on the left the hills go down into the night toward the screen's edge; the steps and the river run on
@@ -251,7 +251,7 @@ window.heroOptions = async ({ ease, sky }) => {
       ctx.forEach((x, j) => {   // (the second comes in sooner, so little bare sky shows between the hero and it)
         const m = document.createElement('canvas'); m.width = W; m.height = H; const mx = m.getContext('2d');
         for (let y = 0; y < H; y += 3) {
-          const in_ = HIGH[i] + (MELT[i] - HIGH[i]) * ease(LEVEL[i][0] - 0.03, LEVEL[i][1] + 0.01, FROM[i] + (1 - FROM[i]) * y / H), end_ = (S.x + S.w * in_) / w, start = S.x / w;
+          const in_ = HIGH[i] + (MELT[i] - HIGH[i]) * ease(LEVEL[i][0] - 0.03, LEVEL[i][1] + 0.01, FROM[i] + y / S.height), end_ = (S.x + S.w * in_) / w, start = S.x / w;
           const g = i ? mx.createLinearGradient(W, 0, 0, 0) : mx.createLinearGradient(0, 0, W, 0), above = ease(0, 0.07, y / H);
           for (let k = 0; k <= 10; k++) g.addColorStop(start + (end_ - start) * k / 10, `rgb(0 0 0 / ${above * (1 - ease(0, 1, k / 10) ** (j ? 3 : 1))})`);
           mx.fillStyle = g; mx.fillRect(0, y, W, 3);
@@ -285,14 +285,14 @@ window.heroOptions = async ({ ease, sky }) => {
     const c = sky.section(side).join(' '); if (c === veiled) return; veiled = c;
     veil.style.background = `linear-gradient(${Array.from({ length: 11 }, (_, n) => `rgb(${c} / ${ease(0, 1, n / 10).toFixed(3)}) ${(n * 10 * CLOSED / DEPTH).toFixed(2)}%`)})`;
   }
-  const sized = () => `${S.view}x${S.w}x${S.h}`, pause = () => new Promise((r) => setTimeout(r));
+  const sized = () => `${S.view}x${S.w}x${S.h}x${S.last}`, pause = () => new Promise((r) => setTimeout(r));
   const faded = (d) => (1 - ease(0, 1, d)) ** FADE, fades = `linear-gradient(${Array.from({ length: 21 }, (_, n) => `rgb(0 0 0 / ${faded(n / 20).toFixed(3)}) ${n * 5}%`)})`;
   pool.style.webkitMaskImage = pool.style.maskImage = fades;
   // a side's measures: how deep its reflection is, the size it is worked out at (k), where in the hero it starts, and the sky behind
   function gauge(key) {
     const deep = S.height * DEPTH, k = Math.min(1, 860 / S.view), W = Math.round(S.view * k), H = Math.round(deep * k), from = S.h - deep;
     const canvas = (w = W, h = H) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
-    const backdrop = key === 'day' ? sky.dayCanvas : sky.canvas, ky = backdrop.height / (S.top + S.height + sky.drop()), behind = (g) => g.drawImage(backdrop, 0, (from + sky.drop()) * ky, backdrop.width, deep * ky, 0, 0, W, H);
+    const backdrop = key === 'day' ? sky.dayCanvas : sky.canvas, ky = backdrop.height / (S.h + sky.drop()), behind = (g) => g.drawImage(backdrop, 0, (from + sky.drop()) * ky, backdrop.width, deep * ky, 0, 0, W, H);
     return { deep, k, W, H, from, canvas, behind };
   }
   function lay(m, n, el, deep) { el.style.height = `${deep}px`; el.style.visibility = 'hidden'; m[n]?.remove(); m[n] = el; pool.append(el); }
@@ -303,17 +303,26 @@ window.heroOptions = async ({ ease, sky }) => {
     lay(mirrors[key] ||= {}, 'air', c, deep); pool.style.height = veil.style.height = `${deep}px`;
   }
   // (worked out in small steps with pauses between, so it never holds up what is moving)
+  // (its pictures unpacked once, away from the page's own thread: from the page's images each step unpacked them anew, and on a slow phone held the first arrival up
+  // for a fifth of a second, 2026-12-25)
   async function mirror(key) {
+    const set = sets[key], pics = {}, unpack = async (img) => { try { return await createImageBitmap(await (await fetch(img.currentSrc || img.src, { cache: 'force-cache' })).blob()); } catch { return img; } };
+    try {
+      await Promise.all(['water', 'haze', 'land'].filter((n) => set.L[n]).map(async (n) => { pics[n] = await unpack(set.L[n]); }));
+      await reflection(key, pics);
+    } finally { for (const p of Object.values(pics)) p.close?.(); }
+  }
+  async function reflection(key, pics) {
     const set = sets[key], m = mirrors[key], now = m.busy = sized(), gone = () => sized() !== now;
     const { deep, k, W, H, from, canvas, behind } = gauge(key), high = S.height * k;
     const pan = key === 'day' ? S.w - S.view : 0, place = (g, img, box) => {
       const [l, t, w, h] = (box || '0% 0% 100% 100%').match(/[\d.]+(?=%)/g).map((v) => v / 100);
-      g.drawImage(img, (S.x - pan + l * S.w) * k, (S.top + t * S.height - from) * k, w * S.w * k, h * high);
+      g.drawImage(img, (S.x - pan + l * S.w) * k, (S.top + t * S.full - from) * k, w * S.w * k, h * S.full * k);
     };
     const looks = {
-      bare(g) { behind(g); for (const n of ['water', 'haze']) if (set.L[n]) place(g, set.L[n], set.boxes[n]); },
+      bare(g) { behind(g); for (const n of ['water', 'haze']) if (pics[n]) place(g, pics[n], set.boxes[n]); },
       full(g) {
-        behind(g); place(g, set.L.land, set.boxes.land);
+        behind(g); place(g, pics.land, set.boxes.land);
         if (S.x) ends.forEach((e) => [e.end, e.run].forEach((p) => p.width && g.drawImage(p, parseFloat(p.style.left) * k, (parseFloat(p.style.top) - from) * k, parseFloat(p.style.width) * k, parseFloat(p.style.height) * k)));
       },
     };
@@ -414,7 +423,7 @@ window.heroOptions = async ({ ease, sky }) => {
     const frames = new Map();
     for (const lane of T.lanes) frames.set(lane, lane.keys.map(([offset, x, y, s, o]) => {
       const a = (ux * len * s) / B, b = (uy * len * s) / B, c = (vx * wid * s) / B, d = (vy * wid * s) / B;
-      const X = (x / 100) * S.w, Y = (y / 100) * S.height;
+      const X = (x / 100) * S.w, Y = (y / 100) * S.full;
       return { offset, opacity: o, transform: `matrix(${a}, ${b}, ${c}, ${d}, ${X - (a + c) * B / 2}, ${Y - (b + d) * B / 2})` };
     }));
     for (const car of cars) {
@@ -430,7 +439,7 @@ window.heroOptions = async ({ ease, sky }) => {
   function placeFog() {
     const f = document.querySelector('.life .fog-drift'); if (!f || !f.style.maskComposite) return;
     const pct = (n) => Object.fromEntries(fogOf.boxes[n].split(';').filter(Boolean).map((kv) => kv.split(':')).map(([k, v]) => [k, parseFloat(v) / 100]));
-    const F = pct('fog'), at = (n) => { const b = pct(n); return [(b.left - F.left) * S.w, (b.top - F.top) * S.height, b.width * S.w, b.height * S.height]; };
+    const F = pct('fog'), at = (n) => { const b = pct(n); return [(b.left - F.left) * S.w, (b.top - F.top) * S.full, b.width * S.w, b.height * S.full]; };
     const [bay, peaks] = ['bay', 'peaks'].map(at);
     const size = ['100% 100%', `${bay[2]}px ${bay[3]}px`, `${peaks[2]}px ${peaks[3]}px`].join(', '), pos = ['0 0', `${bay[0]}px ${bay[1]}px`, `${peaks[0]}px ${peaks[1]}px`].join(', ');
     f.style.maskSize = f.style.webkitMaskSize = size; f.style.maskPosition = f.style.webkitMaskPosition = pos;
@@ -454,7 +463,7 @@ window.heroOptions = async ({ ease, sky }) => {
     const ahead = hx - parseFloat(F.box.match(/left:([\d.]+)/)[1]);
     const start = MOTION ? (W.from - (right - W.enter + ahead)) / W.speed : (W.from - hx) / W.speed;
     for (const q of parts) {
-      if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - FERRY_BOX.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - FERRY_BOX.top) / 100) * S.height - 3}px`; }
+      if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - FERRY_BOX.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - FERRY_BOX.top) / 100) * S.full - 3}px`; }
       const keys = [];
       for (let t = 0; t <= loop + 1e-6; t += step) keys.push(frame(at(Math.min(t, loop)), q));
       const was = q.anim, running = was && was.playState === 'running', time = was ? was.currentTime : mod(start - lag(q)) * 1000;
@@ -480,9 +489,12 @@ window.heroOptions = async ({ ease, sky }) => {
   let side = null, still = true;
   let last = 0;   // (how far the arrival was, last drawn)
   // each moving piece's width and height, measured here (reading them while each frame is being written made the browser work out its styles again, up to 11 times a frame)
-  function layout() {
+  let clear = [];   // (phones: where words stand on the opening screen, [left, top, right, bottom] each: no star behind them, one read as a full stop in the title)
+  function layout(words) {
+    if (words) clear = words;
     S = sky.place(); choose();
-    stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.height}px`;
+    stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`;
+    stage.style.clipPath = S.hidden ? `inset(-100vh -100vw ${S.hidden}px)` : '';   // (what there is no room for at its foot: under .below, but that goes once the page has moved on)
     for (const s of shown) { s.size = {}; for (const n of [...SLIDE.map(([n]) => n), ...LANDMARKS]) if (s.L[n]) s.size[n] = [s.L[n].offsetWidth || 1, s.L[n].offsetHeight || 1]; }
     placeCars(); placeFerry(); placeFog();
     // the moon and sun: the same height, in the open sky between the nav bar and the summits (not too low on a tall screen), and never too small on a phone
@@ -492,12 +504,13 @@ window.heroOptions = async ({ ease, sky }) => {
     warm.style.top = `${S.top + S.height * 0.2}px`;
     const wide = S.phone ? S.view * PLANE.phone : Math.max(S.w * PLANE.width, PLANE.least), tall = wide / 2.03;
     plane.style.width = `${wide}px`; plane.style.height = `${tall}px`; if (S.phone && !nightPlane.src) nightPlane.src = 'images/hero/plane-night.svg';
-    flies = { x: (S.view - wide) / 2, y: Math.max(S.nav * 0.8, S.peak - S.w * PLANE.over[+S.phone] - tall) };   // (in a very low window, no higher than the nav bar's foot)
+    plane.style.setProperty('--m', `${(wide / 64.83).toFixed(3)}px`);
+    flies = { wide, S, x: (S.view - wide) / 2, y: Math.max(S.nav * 0.8, S.peak - S.w * PLANE.over[+S.phone] - tall) };   // (in a very low window, no higher than the nav bar's foot)
     orbs.forEach((el) => { el.style.setProperty('--u', `${u}px`); el.style.zIndex = S.x ? 1 : ''; });   // (over the melting ends, where there are any)
     // (the sun's glow keeps clear of the nav links: where it hangs close under them, as in a wide, low window, it draws in, so they stay easy to read)
     orbs[1].style.setProperty('--spread', S.phone ? 9.5 : Math.min(9.5, Math.max(4.5, (y - S.nav / 2) / (u * 4.8) * trial('spread', 4.2))).toFixed(2));
     line.style.top = `${((S.phone ? y + r * 1.6 : S.nav) + flies.y) / 2}px`;   // in the open sky over the plane: under the nav bar, or on a phone, under the moon or sun
-    const now = `${S.view}x${S.w}x${S.h}${sets.wide?.ready}`;
+    const now = `${S.view}x${S.w}x${S.h}x${S.last}${sets.wide?.ready}${clear}`;
     if (drawnFor !== now) { drawnFor = now; drawStars(u); edges(); }
     for (const key of S.phone ? ['night', 'day'] : ['wide']) if (!mirrors[key]?.now) airy(key);
     reflect();
@@ -523,6 +536,7 @@ window.heroOptions = async ({ ease, sky }) => {
       const x = rnd() * w, y = rnd() * all, bright = rnd() < 0.045;
       const d = (bright ? 0.2 + rnd() * 0.08 : 0.07 + rnd() ** 3 * 0.18) * u, whole = 0.35 + rnd() * 0.65, o = y > h ? 0 : whole * (1 - 0.7 * (y / h) ** 3) * (S.phone ? 1 : 1 - ease(...STARS, x / w));   // (fewer to be seen low down, through more air)
       const kept = !(Math.hypot(x - spots[0].x, y - spots[0].y) < u * 2.2 || (y < S.nav && x < named));
+      if (S.phone && clear.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)) continue;
       if (kept) dot(g, x, y, d, o);
       if (S.phone) dot(m, x, y, d, whole - (kept ? o : 0));
     }
@@ -626,13 +640,18 @@ window.heroOptions = async ({ ease, sky }) => {
     // hero at the end: its light settles with everything else's (Rishav). (All but invisible even at rest, so the browser has its pieces ready.)
     put(life, EDGE ? 'none' : `translateY(${(1 - up) * 0.07 * S.height}px)`, Math.max(READY, came * (l ? l.life : 1)));
     const flown = glide(COME, COME + 1.8, t);
-    put(plane, `translate(${flies.x - (1 - flown) * S.view * PLANE.from[0]}px, ${flies.y + (1 - flown) * S.view * PLANE.from[1]}px)`, Math.max(READY, ease(COME, COME + 0.7, t)));
+    if (aloft !== null) put(plane, `translate(${flies.x}px, ${flies.y}px)`, aloft ? 1 : READY);   // (it flies here from the opening screen, where it is the arrow: plane.js)
+    else put(plane, `translate(${flies.x - (1 - flown) * S.view * PLANE.from[0]}px, ${flies.y + (1 - flown) * S.view * PLANE.from[1]}px)`, Math.max(READY, ease(COME, COME + 0.7, t)));
     nightPlane.style.opacity = l ? String(1 - l.day) : '0';
     const unlit = l && l.land < 0.999 ? `brightness(${(0.45 + 0.55 * l.land).toFixed(3)})` : ''; if (plane.style.filter !== unlit) plane.style.filter = unlit;   // (darker with the land, once the moon has set)
     if (l && side !== l.side) { side = l.side; name(); }
     if (arrived !== (q >= 0.999) || (l && still !== l.still)) { still = l ? l.still : true; arrived = q >= 0.999; moving(); }
   }
   return {
+    // for plane.js: where the plane hovers; how far it has swayed from there just now; whether it shows (false: also back to its middle, for the next time)
+    hover: () => flies,
+    drift: () => { const [i, b] = [...plane.querySelectorAll('i, b')].map((e) => new DOMMatrix(getComputedStyle(e).transform)); return { x: i.m41 + b.m41, y: i.m42 + b.m42, turn: Math.atan2(b.b, b.a), drawn: [...plane.querySelectorAll('s')].map((e) => { const { transform, opacity } = getComputedStyle(e); return { transform, opacity }; }) }; },
+    aloft(v) { if (aloft === v) return; aloft = v; if (!v) for (const e of plane.querySelectorAll('i, b, s')) for (const a of e.getAnimations()) a.currentTime = 0; },
     layout, render, prepare, has: (side) => Boolean(sets[side ? 'day' : 'night']?.ready),
     // where the moon and the sun stand (the top and the size of the one on show; on wide screens the larger, the sun), for the nav bar (script.js)
     orb: () => { const r = (S.phone && !sky.light().side ? 1.9 : 2.4) * spots.u; return { top: spots.y - r, size: r * 2 }; },
