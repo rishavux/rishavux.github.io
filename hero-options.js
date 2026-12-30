@@ -74,7 +74,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const STARS = [0.26, 0.48], OPENING = trial('opening', 1), ORBS = trial('orbs', 0);   // (ORBS: the moon and the sun on wide screens as well; phones only, says Rishav, 2026-12-27)
   const put = (el, transform, opacity = 1) => { el.style.transform = transform; el.style.opacity = String(opacity); el.style.visibility = opacity > 0.001 ? 'visible' : 'hidden'; };
   function drawStars(u) {
-    const w = S.view, h = S.top + S.height * (S.phone ? 0.36 : 0.47), dpr = Math.min(2, devicePixelRatio || 1);
+    const w = S.view, h = S.top + S.height * (S.phone ? 0.36 : 0.42), dpr = Math.min(2, devicePixelRatio || 1);
     stars.width = w * dpr; stars.height = h * dpr; stars.style.width = `${w}px`; stars.style.height = `${h}px`;
     const g = stars.getContext('2d'); g.scale(dpr, dpr);
     const opens = S.phone || OPENING, all = opens ? Math.max(h, innerHeight) : h, across = S.phone ? w : Math.ceil(w * STARS[1]); more.width = opens ? across * dpr : 0; more.height = opens ? all * dpr : 0; more.style.width = `${across}px`; more.style.height = `${all}px`;
@@ -148,17 +148,8 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const SRC = [1080, 2160, 3240].map((w) => `images/hero/land-${w}.webp ${w}w`).join(', ');
   // (light: what the landmarks throw round them and on what is behind, light, shade and reflections; it fades in with them but does not rise with them,
   // or bits of the snow, the rock and the fog rose and settled too: Rishav, 2026-12-22)
-  // (phones only: the haze under the landmarks: they are made over it, in context, bringing what the finished hero's haze does over them)
-  const WIDE = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog', 'water', 'light', 'peaks', 'bay', 'swayambhu', 'night'];
-  // Wide screens: the two sides stand apart by S.gap (hero-sky.js, FIT), so the Bay's pieces (EAST) move over by that, and what runs across the whole hero (ACROSS) is shown in two halves, one to
-  // each side (nothing is drawn where they part: its ends are see-through there, since 2026-12-29, with no haze in the sky's colours over them). Behind them all lies the ocean between the
-  // two (set.sea): its smooth colours, drawn as wide as they are apart (drawSea), and its glints, in the middle, as large as ever
-  const EAST = ['shasta', 'yosemite', 'diablo', 'fog', 'peaks', 'bay'], ACROSS = ['water', 'light', 'land'];
-  const halves = (box, picture) => {
-    const [l, t, w, h] = box.match(/[\d.]+(?=%)/g).map(Number), all = document.createElement('div'); all.className = 'halves';
-    all.pics = [0, 1].map((k) => { const half = document.createElement('div'), i = picture(); i.alt = ''; i.style.cssText = `left:${(l - 50 * k) * 2}%;top:${t}%;width:${w * 2}%;height:${h}%`; half.append(i); all.append(half); return i; });
-    return all;
-  };
+  // (the haze under the landmarks: they are made over it, in context, bringing what the finished hero's haze does over them)
+  const WIDE = ['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog', 'water', 'haze', 'light', 'peaks', 'bay', 'swayambhu', 'night'];
   const PHONE = [['annapurna', 'hills1', 'hills2', 'hills3', 'water', 'light', 'swayambhu', 'night'], ['shasta', 'yosemite', 'diablo', 'fog', 'water', 'light', 'peaks', 'bay']];
   const sets = {};   // each { L: its pieces, R: the parts of those revealed by a soft edge, box, boxes, folder, ready }
   function load(key) {
@@ -166,33 +157,27 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const phone = key !== 'wide', folder = phone ? `images/hero/phone/${key}` : sky.place().w * devicePixelRatio <= 1200 ? 'images/hero/small' : 'images/hero';
     const set = sets[key] = { L: {}, R: {}, folder, ready: false, box: document.createElement('div') }, { L, R } = set;
     set.box.className = 'pieces'; stage.prepend(set.box);
-    if (!phone) { set.sea = document.createElement('div'); set.sea.className = 'sea'; set.sea.style.visibility = 'hidden'; stage.prepend(set.sea); }
     const stack = set.stack = set.box.appendChild(document.createElement('div')); stack.className = 'stack';   // (the pieces; the finished hero goes over it)
     set.loading = (async () => {
       const boxes = set.boxes = await (await fetch(`${folder}/boxes.json`)).json(), loads = [];
-      if (!phone) {
-        set.wash = set.sea.appendChild(document.createElement('canvas')); set.glints = set.sea.appendChild(new Image()); set.glints.alt = ''; set.glints.src = `${folder}/glints.webp`; set.glints.style.cssText = boxes.glints;
-        set.tide = new Image(); set.tide.src = `${folder}/sea.webp`; loads.push(set.glints.decode(), set.tide.decode());
-      }
       for (const n of phone ? PHONE[key === 'day' ? 1 : 0] : WIDE) {
-        if (!phone && ACROSS.includes(n)) { const all = L[n] = halves(boxes[n], () => { const i = new Image(); i.src = `${folder}/${n}.webp`; loads.push(i.decode()); return i; }); all.style.visibility = 'hidden'; stack.append(all); continue; }
         const i = L[n] = new Image(); i.alt = ''; i.src = `${folder}/${n}.webp`; i.style.visibility = 'hidden';
         const reveals = n === 'fog' ? 'rolls' : LANDMARKS.includes(n) && EDGE ? 'emerges' : '';
         loads.push(i.decode());
-        if (!reveals) { i.style.cssText += boxes[n]; if (!phone && EAST.includes(n)) i.className = 'east'; stack.append(i); continue; }
+        if (!reveals) { i.style.cssText += boxes[n]; stack.append(i); continue; }
         // revealed by a soft edge: the edge (a still, soft-edged mask on .edge) and the picture move in opposite directions,
         // so the picture stays put and the edge seems to sweep across it. Only movement, so the browser never redraws them.
         const box = L[n] = document.createElement('div'), edge = document.createElement('div');
-        i.style.visibility = ''; box.className = `reveal ${reveals}${!phone && EAST.includes(n) ? ' east' : ''}`; box.style.cssText = `${boxes[n]};visibility:hidden`; edge.className = 'edge';
+        i.style.visibility = ''; box.className = `reveal ${reveals}`; box.style.cssText = `${boxes[n]};visibility:hidden`; edge.className = 'edge';
         edge.append(i); box.append(edge); stack.append(box); R[n] = { edge, i };
       }
-      if (phone) { const i = L.land = new Image(); i.alt = ''; i.style.cssText = `${boxes.land || 'left:0;top:0;width:100%;height:100%'};visibility:hidden`; i.src = `${folder}/land.webp`; loads.push(i.decode()); }
-      else { L.land = halves(boxes.land, () => { const i = new Image(); i.sizes = '100vw'; i.srcset = SRC; loads.push(i.decode()); return i; }); L.land.style.visibility = 'hidden'; }
-      L.land.classList.add('land'); set.box.append(L.land);
+      const i = L.land = new Image(); i.alt = ''; i.style.cssText = `${boxes.land || 'left:0;top:0;width:100%;height:100%'};visibility:hidden`;
+      if (phone) i.src = `${folder}/land.webp`; else { i.sizes = '100vw'; i.srcset = SRC; }
+      loads.push(i.decode()); set.box.append(i);
       await Promise.all(loads);
       set.ready = true;
     })();
-    set.loading.catch(() => { set.box.remove(); set.sea?.remove(); delete sets[key]; });   // (asked for again the next time it is needed)
+    set.loading.catch(() => { set.box.remove(); delete sets[key]; });   // (asked for again the next time it is needed)
     return set.loading;
   }
   const wanted = () => (sky.place().phone ? [sky.light().side ? 'day' : 'night'] : ['wide']);
@@ -202,34 +187,31 @@ window.heroOptions = async ({ ease, sky, out }) => {
      Only movement and fading, so the browser never redraws them (the graphics card moves them); it all waits for the
      arrival to end and stops whenever it can't be seen. Reduced motion, or ?motion=0: they stand still. ── */
   const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches && new URLSearchParams(location.search).get('motion') !== '0';
-  const [lamps, life] = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'life'; return e; }); life.classList.add('east');   // (Kathmandu's: the pyre; the Bay's: the cars, the ferry, the fog)
+  const [lamps, life] = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'life'; return e; });   // (Kathmandu's: the pyre; the Bay's: the cars, the ferry, the fog)
   const groups = [];   // each a group that moves together: the element whose being on screen lets it, and how to start or stop it
-  // (wide screens and phones each have their own, as the things they stand on are not in the same places: Rishav, 2026-12-29, the wide layout; made as they are first needed)
-  const lives = {}, kind = () => (sky.place().phone ? 'phone' : 'wide');
+  let traffic = null, ferry = null;
   const WAKE = 6;   // (the pieces of the ferry's wake)
-  const ferryBox = (phone) => ({ left: 62, top: (phone ? 364.8 : 375.4) / 5.32, width: 50, height: 105.6 / 5.32 });   // (% of the hero, whose picture is 1080 x 532: the ferry's box)
+  const FERRY_BOX = { left: 62, top: 364.8 / 5.32, width: 50, height: 105.6 / 5.32 };   // (% of the hero, whose picture is 1080 x 532: the ferry's box)
   // the ferry's way, in % of the hero, along its waterline: from off the right edge to the Bay Bridge (fading out over the last
   // `fade`, before the near tower), at `speed` % a second, then `gap` seconds before the next comes in
   const FERRY_WAY = { from: 106, to: 72, fade: 3.5, speed: 0.6, gap: 5, enter: 1.8 };
   // (to: gone just before its bow meets the near tower's cable; speed: % of the hero a second, 1.3 was too fast (Rishav);
   // enter: the first one is already on its way as the hero arrives, its bow this far in from the right edge (Rishav: it came too late))
-  const enliven = (key) => (lives[key] ||= fetch(`images/hero/${key === 'phone' ? 'phone/' : ''}ambient.json`).then((r) => r.json()).then((A) => {
-    const own = lives[key], [lampsOf, lifeOf] = [lamps, life].map((e) => { const d = document.createElement('div'); d.className = 'of'; d.style.display = key === kind() ? '' : 'none'; e.append(d); return d; }), mine = [];
-    own.parts = [lampsOf, lifeOf];
+  loads.push(fetch('images/hero/ambient.json').then((r) => r.json()).then((A) => {
     // each drawing is shown as one picture (made here from its drawing: nothing more to download), in a box where the drawing
     // was, which is what moves. Drawn in the page, its hundreds of shapes made the browser sort out its layers again on every
     // frame of the arrival, about two thirds of that work. The picture runs past its box by PAD each side, so what the drawing
     // puts past its edge (glows, the ferry's reflection) still shows.
     const PAD = 0.25, pics = [];
-    const svg = (p, cls, parent = lampsOf, edit) => {
+    const svg = (p, cls, parent = lamps, edit) => {
       const e = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), [x, y, w, h] = p.viewBox.split(' ').map(Number);
       e.setAttribute('viewBox', [x - w * PAD, y - h * PAD, w * (1 + 2 * PAD), h * (1 + 2 * PAD)].join(' ')); e.setAttribute('preserveAspectRatio', 'none'); e.innerHTML = p.svg;
       edit?.(e);
-      const d = document.createElement('div'); d.className = `${cls} pic`; if (parent === lampsOf) d.style.cssText = p.box; parent.append(d);
+      const d = document.createElement('div'); d.className = `${cls} pic`; if (parent === lamps) d.style.cssText = p.box; parent.append(d);
       const i = new Image(); i.alt = ''; i.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(e)], { type: 'image/svg+xml' }));
       d.append(i); pics.push(i.decode().catch(() => {})); return d;
     };
-    const box = (p, cls) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = p.box; lampsOf.append(d); return d; };
+    const box = (p, cls) => { const d = document.createElement('div'); d.className = cls; d.style.cssText = p.box; lamps.append(d); return d; };
     // the pyre: its firelight flickering, the smoke rising and swaying (two copies, rising in turn, crossfading), the flames
     // flickering (stretching, leaning; a mirrored copy flaring over them now and then), between the platform and the wood,
     // the sparks drifting up
@@ -242,12 +224,12 @@ window.heroOptions = async ({ ease, sky, out }) => {
     svg(P.front, 'pyre-front');
     const sparks = box(P.sparks, 'pyre-sparks');
     svg(P.sparks, 'pyre-spark', sparks); if (MOTION) svg(P.sparks, 'pyre-spark later', sparks);
-    mine.push({ el: base, set: (go) => lampsOf.classList.toggle('moving', go) });
+    groups.push({ el: base, set: (go) => lamps.classList.toggle('moving', go) });
     // the Bay Bridge's traffic: tiny cars on its top deck, five lanes, all one way, off to San Francisco, as on the real bridge (Rishav, 2026-12-26;
     // they ran both ways), at a steady speed (so slower to the eye far off), each lane a little faster or slower than the next, fading
     // behind the towers' legs and top boxes and into the distance at the city's end. Placed in layout() (they move by px).
     if (A.traffic) {
-      const T = A.traffic, road = document.createElement('div'); road.className = 'traffic'; lifeOf.append(road);
+      const T = A.traffic, road = document.createElement('div'); road.className = 'traffic'; life.append(road);
       const xs = T.lanes.flatMap((l) => l.keys.map((k) => k[1])), ys = T.lanes.flatMap((l) => l.keys.map((k) => k[2]));
       const spot = document.createElement('i'); spot.className = 'traffic-spot'; road.append(spot);   // (where the road is, to know when it's on screen)
       spot.style.cssText = `left:${Math.min(...xs)}%;top:${Math.min(...ys)}%;width:${Math.max(...xs) - Math.min(...xs)}%;height:${Math.max(0, Math.min(100, Math.max(...ys)) - Math.min(...ys))}%`;
@@ -261,15 +243,15 @@ window.heroOptions = async ({ ease, sky, out }) => {
           road.append(el); cars.push({ el, lane, duration: 64000 * T.metres / 3240 / PACE[i], phase: (c + rnd() * 0.7) / n, anim: null });
         }
       });
-      own.traffic = { T, cars };
-      mine.push({ el: spot, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
+      traffic = { T, cars };
+      groups.push({ el: spot, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
     }
     // the ferry: once the hero has arrived it comes in from off the right edge and crosses the near water in a straight line
     // to the Bay Bridge, fading out as it gets there; a little later the next one comes in from the right. Its wake trails
     // behind it, its reflection is in the same drawing. The path is in px, made in placeFerry().
     if (A.ferry) {
-      const F = A.ferry, run = document.createElement('div'); run.className = 'ferry-run'; lifeOf.append(run);
-      const C = ferryBox(key === 'phone'), X = (x) => ((x - C.left) / C.width) * 100, Y = (y) => ((y - C.top) / C.height) * 100;
+      const F = A.ferry, run = document.createElement('div'); run.className = 'ferry-run'; life.append(run);
+      const C = FERRY_BOX, X = (x) => ((x - C.left) / C.width) * 100, Y = (y) => ((y - C.top) / C.height) * 100;
       run.style.cssText = `left:${C.left}%;top:${C.top}%;width:${C.width}%;height:${C.height}%`;
       const parts = [];
       for (let i = WAKE - 1; i >= 0; i--) { const e = document.createElement('i'); e.className = 'ferry-wake'; run.append(e); parts.push({ el: e, wake: i }); }
@@ -282,15 +264,13 @@ window.heroOptions = async ({ ease, sky, out }) => {
       });
       boat.style.cssText = `left:${X(b.left)}%;top:${Y(b.top)}%;width:${(b.width / C.width) * 100}%;height:${(b.height / C.height) * 100}%`;
       parts.push({ el: boat });
-      own.ferry = { F, parts };
+      ferry = { F, parts };
       const spot = document.createElement('i'); spot.className = 'ferry-spot'; run.append(spot);   // (its lane, to know when it's on screen)
       spot.style.cssText = `left:${X(FERRY_WAY.to)}%;top:${Y(F.at[1] - 2.4)}%;width:${((100 - FERRY_WAY.to) / C.width) * 100}%;height:${(4 / C.height) * 100}%`;
-      mine.push({ el: spot, set: (go) => parts.forEach((q) => (go ? q.anim?.play() : q.anim?.pause())) });
+      groups.push({ el: spot, set: (go) => parts.forEach((q) => (go ? q.anim?.play() : q.anim?.pause())) });
     }
-    groups.push(...mine); mine.forEach((g) => watch?.observe(g.el));
     return Promise.all(pics);   // (ready before the hero is)
   }));
-  let watch = null; loads.push(enliven(kind()));
   // the fog over the Bay: a second copy of its picture (already loaded for the arrival) drifting in from the ocean side as it
   // thickens, then thinning away, over and over. Kept behind Twin Peaks and the city by a mask made of their own pictures,
   // set once it first moves (a mask costs the browser while things under it move, so not during the arrival).
@@ -323,26 +303,48 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const plane = make('div', 'plane'); plane.innerHTML = '<i><b><em class="trail"><s></s><s></s></em><img alt="" src="images/hero/plane.svg"><img alt=""></b></i>';
   const [dawnPlane, nightPlane] = plane.querySelectorAll('img'); let flies = { x: 0, y: 0 }, aloft = null;   // (aloft: whether this one shows, while plane.js has the other; null: this one alone, gliding in)
   groups.push({ el: plane, set: (go) => plane.classList.toggle('hovering', go) });
-  // On a screen wider than the hero opens out to (hero-sky.js, FIT.apart), its two ends go out into the dark, and dark margins run on from there to the screen's edges, all the way down the
-  // page (Rishav, 2026-12-29: "for ultra wide screens, we can just create a dark margin"; until then the hills, the river and the Bay were carried on, blurred, to the edges).
-  // One of each, over the sky and the hero and under what is written (S.out: how far into the hero they come in, hero-sky.js)
-  const margins = ['left', 'right'].map((n) => { const e = document.createElement('div'); e.className = `margin ${n}`; e.setAttribute('aria-hidden', 'true'); return e; }); scene.after(...margins);
-  margins.forEach((e, i) => { e.style.background = `linear-gradient(to ${i ? 'left' : 'right'}, ${Array.from({ length: 13 }, (_, n) => `rgb(${sky.DARK.join(' ')} / ${(1 - ease(0, 1, n / 12)).toFixed(3)}) calc(var(--margin) + ${(n / 12).toFixed(3)} * var(--out))`).join(', ')})`; });
+  // On very wide, low windows, where the hero is narrower than the screen, its two ends melt away: two still pieces of the page's own sky laid over them (.end), solid outside
+  // the hero, thinning over its first and last few hundredths; and over those (.run) what lies level at the edge, carried on to the screen's edge:
+  // the hills, the steps and the river on the left, the fog and the Bay's water on the right, each row the colour the finished hero has there.
+  const ends = [0, 1].map(() => ({ end: make('canvas', 'end'), run: make('canvas', 'end') }));
+  const MELT = [0.035, 0.05], HIGH = [0.075, 0.1], FROM = [0.25, 0.21], LEVEL = [[0.4, 0.5], [0.47, 0.53]], TAKE = 0.03, BLUR = [0, 0.012], SKIP = [0.6, 0.8];   // (shares of the hero: how far in, and for the mountains, where it starts, what is carried on, from how much of the edge; SKIP: on the right, the bridge's road and its reflection, left out)
   function edges() {
-    margins.forEach((e, i) => { e.style.display = S.x > 0 ? '' : 'none'; e.style.setProperty('--margin', `${S.x}px`); e.style.setProperty('--out', `${S.out[i]}px`); });
-  }
-  // the ocean between the two sides (wide screens): its smooth colours, each of its columns where the sky's own is (S.to), so the dawn on it lies under the dawn; and its glints, in the middle of that
-  const pct = (box) => box.match(/-?[\d.]+(?=%)/g).map((v) => v / 100);
-  function drawSea(set) {
-    const [l, t, w, h] = pct(set.boxes.sea), from = S.to(l * 1080) - S.x, wide = S.to((l + w) * 1080) - S.x - from, c = set.wash, tide = set.tide, W = Math.round(Math.min(900, wide)), H = tide.naturalHeight;
-    c.width = W; c.height = H; c.style.cssText = `left:${from}px;top:${t * 100}%;width:${wide}px;height:${h * 100}%`;
-    const g = c.getContext('2d'), n = tide.naturalWidth;
-    for (let i = 0; i < W; i++) g.drawImage(tide, Math.min(n - 1, Math.max(0, (S.at(S.x + from + (i + 0.5) / W * wide) / 1080 - l) / w * n - 0.5)), 0, 1, H, i, 0, 1, H);
-    // (the further apart they are, the further the Bagmati's night runs out into it: left as it was, the river ended in the pale water all at once)
-    const night = g.createLinearGradient(0, 0, 0, H), deep = (v) => (v - 60) / 532, much = 0.62 * Math.min(1, S.gap / (S.w * 0.08)), ends = [S.to(418), S.to(452), S.to(470), S.to(530) + S.gap * 0.42];
-    [[500, 0], [530, 0.45], [562, 1]].forEach(([v, a]) => night.addColorStop(Math.min(1, Math.max(0, (deep(v) - t) / h)), `rgb(50 40 92 / ${a})`));
-    if (much > 0) for (let i = 0; i < W; i++) { const x = S.x + from + (i + 0.5) / W * wide; g.globalAlpha = much * ease(ends[0], ends[1], x) * (1 - ease(ends[2], ends[3], x)); g.fillStyle = night; g.fillRect(i, 0, 1, H); }
-    const mid = pct(set.boxes.glints), x = (mid[0] + mid[2] / 2) * 1080; set.adrift = S.to(x) - S.x - x * S.w / 1080; set.glints.style.marginLeft = `${set.adrift}px`;
+    const land = S.x && sets.wide?.ready && sets.wide.L.land;
+    ends.forEach(({ end, run }, i) => {
+      end.style.display = run.style.display = land ? '' : 'none'; if (!land) return;
+      const w = S.x + S.w * HIGH[i], left = i ? S.view - w : 0, top = S.top + S.height * FROM[i], h = S.h - top;
+      const W = Math.round(w / 2), H = Math.round(h), ctx = [end, run].map((c) => { c.width = W; c.height = H; c.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px`; return c.getContext('2d', { willReadFrequently: true }); });
+      const from = sky.canvas, kx = from.width / S.view, ky = from.height / (S.h + sky.drop());
+      ctx[0].drawImage(from, left * kx, (top + sky.drop()) * ky, w * kx, h * ky, 0, 0, W, H);
+      // each row's colour at the hero's edge, averaged (see-through as it is there)
+      const row = (v) => Math.round((v - FROM[i]) * S.height), [a0, a1] = SKIP.map(row), deep = Math.max(H, a1 + 1);   // (deep: down to the end of SKIP, even where that is under the screen's foot)
+      const N = 32, t = document.createElement('canvas'); t.width = N; t.height = deep;
+      const tx = t.getContext('2d', { willReadFrequently: true }), all = N / TAKE;
+      tx.drawImage(land, i ? N - all : 0, S.top - top, all, S.full);   // (whole, the rest falling outside: a picture that comes in several sizes misreports its own)
+      const d = tx.getImageData(0, 0, N, deep).data, rows = [];
+      for (let y = 0; y < deep; y++) { const r = [0, 0, 0, 0]; for (let k = 0; k < N; k++) { const o = (y * N + k) * 4, a = d[o + 3] / 255; r[0] += d[o] * a; r[1] += d[o + 1] * a; r[2] += d[o + 2] * a; r[3] += a; } rows.push(r.map((v) => v / N)); }
+      if (i) for (let y = a0 + 1; y < a1; y++) rows[y] = rows[a0].map((v, j) => v + (rows[a1][j] - v) * (y - a0) / (a1 - a0));
+      const reach = Math.round(S.height * BLUR[i]);
+      for (let y = 0; y < H; y++) {
+        const r = [0, 0, 0, 0]; let n = 0;
+        for (let k = -reach; k <= reach; k++) { const q = rows[Math.min(deep - 1, Math.max(0, y + k))]; q.forEach((v, j) => { r[j] += v; }); n++; }
+        const a = r[3] / n * ease(...LEVEL[i], FROM[i] + y / S.height);
+        if (a > 0.003) { ctx[1].fillStyle = `rgb(${r.slice(0, 3).map((v) => v / r[3]).join(' ')} / ${a})`; ctx[1].fillRect(0, y, W, 1); }
+      }
+      // on the left the hills go down into the night toward the screen's edge; the steps and the river run on
+      if (!i) { const x = ctx[1], g = x.createLinearGradient(0, 0, S.x / 2, 0); [[0, 0.9], [0.5, 0.5], [1, 0]].forEach(([k, a]) => g.addColorStop(k, `rgb(0 0 0 / ${a})`)); x.globalCompositeOperation = 'destination-out'; x.fillStyle = g; x.fillRect(0, 0, W, row(0.86)); }
+      // the melt, a few rows at a time: longer for the mountains than for what lies below them
+      ctx.forEach((x, j) => {   // (the second comes in sooner, so little bare sky shows between the hero and it)
+        const m = document.createElement('canvas'); m.width = W; m.height = H; const mx = m.getContext('2d');
+        for (let y = 0; y < H; y += 3) {
+          const in_ = HIGH[i] + (MELT[i] - HIGH[i]) * ease(LEVEL[i][0] - 0.03, LEVEL[i][1] + 0.01, FROM[i] + y / S.height), end_ = (S.x + S.w * in_) / w, start = S.x / w;
+          const g = i ? mx.createLinearGradient(W, 0, 0, 0) : mx.createLinearGradient(0, 0, W, 0), above = ease(0, 0.07, y / H);
+          for (let k = 0; k <= 10; k++) g.addColorStop(start + (end_ - start) * k / 10, `rgb(0 0 0 / ${above * (1 - ease(0, 1, k / 10) ** (j ? 3 : 1))})`);
+          mx.fillStyle = g; mx.fillRect(0, y, W, 3);
+        }
+        x.globalCompositeOperation = 'destination-in'; x.drawImage(m, 0, 0);
+      });
+    });
   }
   /* ── The way into the next section (Rishav, 2026-12-22: a soft mirror reflection of the hero's foot, fading, not a hard edge) ──
      The lower part of the hero, sky and all, upside down under its foot: as crisp as itself at the waterline, then softer with depth, broken by
@@ -400,7 +402,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   async function mirror(key) {
     const set = sets[key], pics = {}, unpack = async (img) => { try { return await createImageBitmap(await (await fetch(img.currentSrc || img.src, { cache: 'force-cache' })).blob()); } catch { return img; } };
     try {
-      await Promise.all(['water', 'haze', 'land'].filter((n) => set.L[n]).map(async (n) => { pics[n] = await unpack(set.L[n].pics?.[0] || set.L[n]); }));
+      await Promise.all(['water', 'haze', 'land'].filter((n) => set.L[n]).map(async (n) => { pics[n] = await unpack(set.L[n]); }));
       await reflection(key, pics);
     } finally { for (const p of Object.values(pics)) p.close?.(); }
   }
@@ -408,18 +410,15 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const set = sets[key], m = mirrors[key], now = m.busy = sized(), gone = () => sized() !== now;
     const { deep, k, W, H, from, canvas, behind } = gauge(key), high = S.height * k;
     const pan = key === 'day' ? S.w - S.view : 0, place = (g, img, box) => {
-      const [l, t, w, h] = pct(box || '0% 0% 100% 100%'), y = (S.top + t * S.full - from) * k, tall = h * S.full * k, X = (v) => (S.x - pan + v * S.w) * k;
-      if (!set.sea) return g.drawImage(img, X(l), y, w * S.w * k, tall);
-      const cut = img.width * (0.5 - l) / w;   // (wide screens: its two halves, one to each side)
-      g.drawImage(img, 0, 0, cut, img.height, X(l), y, X(0.5) - X(l), tall); g.drawImage(img, cut, 0, img.width - cut, img.height, X(0.5) + S.gap * k, y, X(l + w) - X(0.5), tall);
-    };
-    const sea = (g) => {   // (the ocean between them, under everything)
-      const at = (el, box, x) => { const [, t, w, h] = pct(box); g.drawImage(el, (S.x + x) * k, (S.top + t * S.full - from) * k, el === set.wash ? parseFloat(set.wash.style.width) * k : w * S.w * k, h * S.full * k); };
-      if (set.sea) { at(set.wash, set.boxes.sea, parseFloat(set.wash.style.left)); at(set.glints, set.boxes.glints, pct(set.boxes.glints)[0] * S.w + set.adrift); }
+      const [l, t, w, h] = (box || '0% 0% 100% 100%').match(/[\d.]+(?=%)/g).map((v) => v / 100);
+      g.drawImage(img, (S.x - pan + l * S.w) * k, (S.top + t * S.full - from) * k, w * S.w * k, h * S.full * k);
     };
     const looks = {
-      bare(g) { behind(g); sea(g); for (const n of ['water', 'haze']) if (pics[n]) place(g, pics[n], set.boxes[n]); },
-      full(g) { behind(g); sea(g); place(g, pics.land, set.boxes.land); },
+      bare(g) { behind(g); for (const n of ['water', 'haze']) if (pics[n]) place(g, pics[n], set.boxes[n]); },
+      full(g) {
+        behind(g); place(g, pics.land, set.boxes.land);
+        if (S.x) ends.forEach((e) => [e.end, e.run].forEach((p) => p.width && g.drawImage(p, parseFloat(p.style.left) * k, (parseFloat(p.style.top) - from) * k, parseFloat(p.style.width) * k, parseFloat(p.style.height) * k)));
+      },
     };
     if (!m.now) {
       for (const [look, draw] of Object.entries(looks)) { const c = canvas(), g = c.getContext('2d'); g.translate(0, H); g.scale(1, -1); draw(g); lay(m, `${look}0`, c, deep); c.animate([{ opacity: 0 }, {}], 500); }
@@ -498,7 +497,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   if (!MOTION) for (const e of [lamps, life]) e.classList.add('still');
   // moving only while it can be seen: the arrival over, its piece on screen (a phone shows one side), the page in front
   const seen = new Map();
-  watch = new IntersectionObserver((list) => { list.forEach((e) => seen.set(e.target, e.isIntersecting)); moving(); });
+  const watch = new IntersectionObserver((list) => { list.forEach((e) => seen.set(e.target, e.isIntersecting)); moving(); });
   groups.forEach((g) => watch.observe(g.el));
   let arrived = false;
   const moving = () => {
@@ -510,7 +509,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
 
   // the cars' paths, in px for this size of the hero (each keeps its place along its lane when the size changes)
   function placeCars() {
-    const { traffic } = lives[kind()] || {}; if (!traffic) return;
+    if (!traffic) return;
     const { T, cars } = traffic, rad = Math.PI / 180, B = 20;   // (B: a car's box in px before it is shaped)
     const SIZE = 2.4;   // (true to size they are about a pixel: larger, to be seen at all)
     const len = (T.car.len / 100) * S.w * SIZE, wid = (T.car.wid / 100) * S.w * SIZE;
@@ -540,8 +539,8 @@ window.heroOptions = async ({ ease, sky, out }) => {
     f.style.maskSize = f.style.webkitMaskSize = size; f.style.maskPosition = f.style.webkitMaskPosition = pos;
   }
   function placeFerry() {
-    const { ferry } = lives[kind()] || {}; if (!ferry) return;
-    const C = ferryBox(S.phone), right = Math.max(100, ((S.view - S.x - S.gap) / S.w) * 100);   // (the screen's right edge, in % of the hero, as its right side stands)
+    if (!ferry) return;
+    const right = Math.max(100, ((S.view - S.x) / S.w) * 100);   // (the screen's right edge, in % of the hero)
     const { F, parts } = ferry, W = { ...FERRY_WAY, from: FERRY_WAY.from + right - 100 }, travel = (W.from - W.to) / W.speed, loop = travel + W.gap;
     const [hx, hy] = F.at, unit = (F.px / 100) * S.w;   // (px per boat px)
     // where the boat is t seconds into a crossing, and how much of it shows
@@ -558,7 +557,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const ahead = hx - parseFloat(F.box.match(/left:([\d.]+)/)[1]);
     const start = MOTION ? (W.from - (right - W.enter + ahead)) / W.speed : (W.from - hx) / W.speed;
     for (const q of parts) {
-      if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - C.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - C.top) / 100) * S.full - 3}px`; }
+      if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - FERRY_BOX.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - FERRY_BOX.top) / 100) * S.full - 3}px`; }
       const keys = [];
       for (let t = 0; t <= loop + 1e-6; t += step) keys.push(frame(at(Math.min(t, loop)), q));
       const was = q.anim, running = was && was.playState === 'running', time = was ? was.currentTime : mod(start - lag(q)) * 1000;
@@ -574,9 +573,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   // the sets this screen needs, loaded if they aren't yet (a window made narrow, or a phone's other side), then drawn
   function choose() {
     const keys = S.phone ? ['night', 'day'] : ['wide'];
-    for (const [k, s] of Object.entries(sets)) for (const e of [s.box, s.sea]) if (e) e.style.display = keys.includes(k) ? '' : 'none';
-    if (!lives[kind()]) enliven(kind()).then(() => { layout(); render(last); }, () => { delete lives[kind()]; });
-    for (const [k, v] of Object.entries(lives)) v.parts?.forEach((e) => { e.style.display = k === kind() ? '' : 'none'; });
+    for (const [k, s] of Object.entries(sets)) s.box.style.display = keys.includes(k) ? '' : 'none';
     shown = keys.map((k) => sets[k]).filter((s) => s?.ready);
     const foggy = shown.find((s) => s.boxes.fog); if (foggy) fogFrom(foggy);
     name();
@@ -589,7 +586,6 @@ window.heroOptions = async ({ ease, sky, out }) => {
   function layout() {
     S = sky.place(); choose();
     stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`;
-    stage.style.setProperty('--gap', `${S.gap}px`); stage.style.setProperty('--half', `${S.w / 2}px`); if (sets.wide?.ready && !S.phone) drawSea(sets.wide);
     stage.style.clipPath = S.hidden ? `inset(-100vh -100vw ${S.hidden}px)` : '';   // (what there is no room for at its foot: under .below, but that goes once the page has moved on)
     for (const s of shown) { s.size = {}; for (const n of [...SLIDE.map(([n]) => n), ...LANDMARKS]) if (s.L[n]) s.size[n] = [s.L[n].offsetWidth || 1, s.L[n].offsetHeight || 1]; }
     placeCars(); placeFerry(); placeFog();
@@ -635,6 +631,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     // (each piece all but invisible until its time, from the start: made ready only as it came in, on a large screen it held the first arrival up)
     const piece = (el, transform, much) => put(el, transform, done ? 0 : Math.max(READY, much));
     stage.style.transform = `translateY(${warming ? 0 : sky.shift(q)}px)`; stage.style.visibility = 'visible';
+    if (S.x) ends.forEach(({ end, run }, i) => { put(end, `translateY(${sky.shift(q)}px)`, 1); put(run, `translateY(${sky.shift(q)}px)`, i ? ease(1.2, 2.2, t) : ease(0.9, 1.7, t)); });
     // the reflection under the hero's foot, moving with it (.below, hero-sky.js), only fades: the sky's, the water's as the water comes, the landmarks' with
     // the landmarks; on phones it darkens and warms with the land between night and day
     // (before the landmarks, showing the empty water, it came too early (Rishav): until then the hero melts into the section's colour, close under its foot)
@@ -660,8 +657,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
         shine(box, done && !away ? lamp(l.land[+day]) : '');
       } else if (box.style.transform) { box.style.transform = box.style.opacity = box.style.visibility = ''; shine(box, ''); }
       box.classList.toggle('both', both); stack.style.opacity = both ? String(1 - over) : '';
-      // the water and the haze over it, with the light in the middle, first (wide screens: the ocean between the two sides, which stays, under the finished hero too)
-      if (set.sea) put(set.sea, 'none', q > 0 || warming ? Math.max(READY, wet) : 0);
+      // the water and the haze over it, with the light in the middle, first
       ['water', 'haze'].forEach((n) => L[n] && piece(L[n], 'none', wet));
       // the mountains, in from the sides (an eighth of the screen's width); on a phone, up from below, as only one side is there to come from
       SLIDE.forEach(([n, side, from]) => {

@@ -24,11 +24,6 @@ import { join } from 'node:path';
 // images/hero/phone/night or …/day as the folder (tools/render-phone.sh does them all). Each keeps only its own half, as far as a phone shows.
 import { dressPage, PHONE_QUERY } from './phone-side.mjs';
 const SIDE = process.env.SIDE || '';
-// Wide screens (2026-12-29, Rishav: the hero is to fit "screens of most size and proportions", by spacing and size alone): the page moves the two sides apart, as far as the
-// screen is wide, so no picture may have the sky's colours in it. The middle's haze paints them over the ends of things (sides.js); here those ends are made see-through instead,
-// by as much, which over the same sky comes to the same. The ocean between the sides, which the haze carries, is a picture of its own: `sea`, its smooth
-// colours, which the page draws as wide as it needs, and `glints`, its wavelets and the dawn's light on it, which keep their size.
-const APART = !SIDE;
 const OWN = { night: ['annapurna', 'hills1', 'hills2', 'hills3', 'water', 'swayambhu', 'night'], day: ['shasta', 'diablo', 'yosemite', 'water', 'fog', 'peaks', 'bay'] }[SIDE];
 const CLIP = { night: 'linear-gradient(to right, #000 46%, transparent 46%)', day: 'linear-gradient(to right, transparent 54%, #000 54%)' }[SIDE] || '';
 const ours = (list) => (OWN ? list.filter((n) => OWN.includes(n)) : list);
@@ -91,7 +86,7 @@ try {
       add(el, id === 'middle-haze' ? 'haze' : own[id] || (id === 'swayambhunath' ? 'swayambhu' : el.tagName === 'use' ? 'fog' : night.includes(id) ? 'night' : side ? (side === 'night' ? 'night' : 'bay') : 'finish'));
     };
     // (groups that only carry a filter, a mask or a side's scale are walked through; their children are the pieces)
-    const wrapper = (el) => ['vivid-world', 'lit-world', 'water-gap-wrap', 'east-melt-wrap'].includes(el.id) || el.id.endsWith('-light') || el.id.endsWith('-fading') || el.id.startsWith('small-') || el.classList.contains('side-night') || el.classList.contains('side-day');
+    const wrapper = (el) => ['vivid-world', 'lit-world', 'water-gap-wrap', 'east-melt-wrap'].includes(el.id) || el.id.endsWith('-light') || el.id.endsWith('-fading') || el.classList.contains('side-night') || el.classList.contains('side-day');
     const walk = (el, side) => {
       // Twin Peaks with its tower rises by itself; the low blocks at its foot come with the city
       if (el.id === 'twin-peaks') return [...el.children].forEach((c) => add(c, c.id === 'south-blocks' ? 'bay' : 'peaks'));
@@ -102,19 +97,12 @@ try {
     [...document.getElementById('world').children].forEach((c) => walk(c, null));
     // (what stands on the bank, upside down in the river: with the landmarks, or the fire shone in the water before there was one, 2026-12-25)
     const mirror = document.getElementById('water-river-mirror'); if (mirror) add(mirror, 'finish');
-    if (${APART}) for (const q of parts) { if (q[1] === 'haze') q[1] = 'air'; if (q[0].querySelector?.(':scope > #pacific')) q[1] = 'sea'; }
-    window.shows = (what) => { for (const e of document.getElementById('pacific')?.children || []) e.style.display = !what || (e.tagName === 'path') === (what === 'glints') ? '' : 'none'; };   // (the ocean's smooth colours, its wavelets and glints, or all of it)
-    // the ends of things in the middle, see-through by as much as the haze covered them; all of the way where it covered them most (0.97), as the page parts them there
-    window.melt = (on) => { if (!${APART}) return; const b = document.body.style; b.cssText = 'position:absolute;left:0;top:0;width:1080px;height:${H}px'; if (!on) return;
-      const Z = SIDES.haze, cut = 540 + 52 - ${H}, most = Math.max(...Z.stops.map(([, a]) => a)), inv = (a) => 'rgb(0 0 0 / ' + (a === most ? 0 : 1 - a) + ')';
-      b.maskImage = 'linear-gradient(to right, ' + Z.stops.map(([x, a]) => inv(a) + ' ' + x + 'px').join(', ') + '), linear-gradient(to bottom, #000 ' + (Z.top - cut) + 'px, transparent ' + (Z.full - cut) + 'px)'; b.maskComposite = 'add'; };
     window.parts = parts;
     const was = window.wasSeen = new Map(parts.map(([el]) => [el, el.style.opacity]));
     // (what is hidden, by being see-through, keeps its place, but for the sky and what is in it, left out of the finished hero too: with it gone, Chrome drew the groups' filters
     // in other boxes, and every piece came out a part of a point off the finished hero and a shade crisper, so the snow and the rock settled at the end)
     const away = ([el, l]) => ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer';
-    window.whole = () => { parts.forEach(([el, l]) => { el.style.opacity = ['air', 'sea'].includes(l) ? 0 : was.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); melt(true); };   // (the finished hero)
-    window.only = (layers) => (melt(!layers.some((l) => ['sky', 'sea'].includes(l))), parts.forEach((q) => { const [el, l] = q, on = layers.includes(l); el.style.display = on || !away(q) ? '' : 'none'; el.style.opacity = on ? was.get(el) ?? '' : 0; }));
+    window.only = (layers) => parts.forEach((q) => { const [el, l] = q, on = layers.includes(l); el.style.display = on || !away(q) ? '' : 'none'; el.style.opacity = on ? was.get(el) ?? '' : 0; });
     return parts.map(([el, l]) => l + ': ' + (el.id || el.className.baseVal || el.className || el.tagName)).join('\\n');
   })()`));
   };
@@ -130,11 +118,10 @@ try {
   const RIVER = `linear-gradient(to bottom, ${[['#000', 400], ['rgb(0 0 0 / .5)', 424], ['transparent', 445], ['rgb(0 0 0 / .05)', 450], ['rgb(0 0 0 / .2)', 456], ['rgb(0 0 0 / .5)', 463], ['rgb(0 0 0 / .8)', 470], ['#000', 478]].map(([c, y]) => `${c} ${y + LOW}px`).join(', ')})`;
   const river = { night: { water: RIVER }, day: {} }[SIDE] || { water: `${RIVER}, linear-gradient(to right, transparent 400px, #000 560px)` };
   // (Diablo's too until 2026-12-25; it stands in front of Yosemite now, with a right end of its own)
-  const fade = SIDE === 'day' ? {} : { fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: SIDE ? 'linear-gradient(to right, #000 27%, transparent 34%)' : 'linear-gradient(to right, #000 21.6%, transparent 27.1%)' };   // (its hill stands further left on wide screens since 2026-12-29; it was 30% and 35.5%)
+  const fade = SIDE === 'day' ? {} : { fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: 'linear-gradient(to right, #000 27%, transparent 34%)' };
   Object.assign(fade, river);
   // (and the hills' foot on a wide screen, where the sky under it is paler than they are: each fades out softly, but the three together ended in a level edge over the river)
-  // (lower since 2026-12-29, with the hills: they go on down to the ghats, in sight between the landmarks. It was #000 285px … transparent 413px)
-  const FOOT = 'linear-gradient(to bottom, #000 335px, rgb(0 0 0 / .93) 365px, rgb(0 0 0 / .8) 392px, rgb(0 0 0 / .62) 412px, rgb(0 0 0 / .4) 430px, rgb(0 0 0 / .18) 445px, transparent 458px)';
+  const FOOT = 'linear-gradient(to bottom, #000 285px, rgb(0 0 0 / .93) 305px, rgb(0 0 0 / .8) 325px, rgb(0 0 0 / .68) 345px, rgb(0 0 0 / .58) 360px, rgb(0 0 0 / .5) 375px, rgb(0 0 0 / .4) 390px, rgb(0 0 0 / .2) 402px, transparent 413px)';
   if (!SIDE) Object.assign(fade, { hills1: FOOT, hills2: FOOT, hills3: FOOT });
   const boxes = [];
   let total = 0;
@@ -242,7 +229,7 @@ try {
     if (pieces.traffic) console.log('traffic', JSON.stringify(pieces.traffic.car), pieces.traffic.metres + ' m', pieces.traffic.lanes.map((l) => l.keys.length + ' keys, ' + l.hidden + ' hidden').join('; '));
   } else if (want === 'context') {
     // the landmarks, made in context, over the pieces already in <out> (made alone, as ever, and kept): see the top
-    const below = ours(['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog', 'water', 'haze']).filter((n) => !(APART && n === 'haze'));   // the page's order, the haze now under the landmarks (the water was under the fog here until 2026-12-22: it came in pale and turned blue with the city)
+    const below = ours(['annapurna', 'hills1', 'hills2', 'hills3', 'shasta', 'yosemite', 'diablo', 'fog', 'water', 'haze']);   // the page's order, the haze now under the landmarks (the water was under the fog here until 2026-12-22: it came in pale and turned blue with the city)
     const marks = ours(['peaks', 'bay', 'swayambhu', 'night']);
     const shot = async () => (await send('Page.captureScreenshot', { format: 'png' })).result.data;
     const prev = JSON.parse(readFileSync(join(out, 'boxes.json'), 'utf8')), d = +dpr;
@@ -255,9 +242,9 @@ try {
     const own = {};
     for (const n of marks) { await run(`only(${JSON.stringify([n])}); ${settle}`); own[n] = await shot(); }
     // the sky behind (the page draws its own, the same)
-    await run(`only(['sky', 'sea']); ${settle}`); const skyShot = await shot();   // (and the ocean on it)
+    await run(`only(['sky']); ${settle}`); const skyShot = await shot();
     // the finished hero, as land is made
-    await run(`whole(); ${settle}`);
+    await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
     const all = await shot();
     await run(`window.W = innerWidth * devicePixelRatio; window.Hh = innerHeight * devicePixelRatio;
       window.pixels = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
@@ -276,7 +263,7 @@ try {
     await run(`(async () => { window.T = data(await pixels('data:image/png;base64,${all}')); window.K = data(await pixels('data:image/png;base64,${skyShot}')); })()`);
     // a picture made from pixels: shown on the page and its screenshot taken, as the layers are made
     const picture = async (k, n, quality) => {
-      const m = await run(`(() => { const c = document.getElementById('made') || document.documentElement.appendChild(Object.assign(document.createElement('canvas'), { id: 'made' })), o = outs[${k}];
+      const m = await run(`(() => { const c = document.getElementById('made') || document.body.appendChild(Object.assign(document.createElement('canvas'), { id: 'made' })), o = outs[${k}];
         c.width = o.I.width; c.height = o.I.height; c.style.cssText = 'position:fixed;z-index:99999;left:' + o.l / devicePixelRatio + 'px;top:' + o.t / devicePixelRatio + 'px;width:' + o.I.width / devicePixelRatio + 'px;height:' + o.I.height / devicePixelRatio + 'px';
         c.getContext('2d').putImageData(o.I, 0, 0); return { l: o.l, t: o.t, w: o.I.width, h: o.I.height }; })()`);
       await run(`only([]); ${settle}`);
@@ -426,24 +413,24 @@ try {
     writeFileSync(join(out, 'boxes.json'), JSON.stringify(prev, null, 1));
   } else if (want === 'land') {
     // (and without the pieces the page draws and moves itself: see ambient)
-    await run(`whole(); ${settle}`);
+    await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
     if (+dpr > 2) {
       // at 3 times the size, in bands, joined afterwards: since the hero is taller, Chrome ran out of room for it whole, and left the river, the bay and more out without a word (2026-12-25)
       const BANDS = 4, high = H / BANDS, got = [];
       await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: high, deviceScaleFactor: +dpr, mobile: false });
-      for (let k = 0; k < BANDS; k++) { await run(`{ const s = document.getElementById('hero').style; s.setProperty('height', '${H}px', 'important'); s.setProperty('top', '${-k * high}px', 'important'); document.body.style.top = '${-k * high}px'; } ${settle}`); await sleep(600); got.push((await send('Page.captureScreenshot', { format: 'png' })).result.data); }
+      for (let k = 0; k < BANDS; k++) { await run(`{ const s = document.getElementById('hero').style; s.setProperty('height', '${H}px', 'important'); s.setProperty('top', '${-k * high}px', 'important'); } ${settle}`); await sleep(600); got.push((await send('Page.captureScreenshot', { format: 'png' })).result.data); }
       const whole = await run(`(async () => { const c = new OffscreenCanvas(${1080 * dpr}, ${H * dpr}), x = c.getContext('2d'); let k = 0;
         for (const b64 of ${JSON.stringify(got)}) x.drawImage(await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), 0, ${high * dpr} * k++);
         const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); })()`);
       const buf = Buffer.from(whole, 'base64'); writeFileSync(join(out, `land-${1080 * dpr}.webp`), buf); total += buf.length; boxes.push(['land', 'left:0%;top:0%;width:100%;height:100%']);
     } else await snap(SIDE ? 'land' : `land-${1080 * dpr}`, 90, 0, Boolean(SIDE));
     { const f = join(out, 'boxes.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), land: boxes[0][1] }, null, 1)); }
-  } else for (const name of ours([...(APART ? ['sea', 'glints'] : []), 'water', ...(APART ? [] : ['haze']), 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3'])) {
+  } else for (const name of ours(['water', 'haze', 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3'])) {
     // the hills, and Swayambhunath's, without the lamps' and the fire's light on them, which would glow there before they have come; the finished hero brings it
     if (name === 'swayambhu') await load(unlit);
-    await run(`shows(${JSON.stringify(['sea', 'glints'].includes(name) ? name : '')}); only(${JSON.stringify([name === 'glints' ? 'sea' : name])})`);
+    await run(`only(${JSON.stringify([name])})`);
     await mask(fade[name]);
-    await snap(name, name === 'sea' ? 95 : 86);
+    await snap(name, 86);
   }
   if (!want) writeFileSync(join(out, 'boxes.json'), JSON.stringify(Object.fromEntries(boxes), null, 1));
   console.log('total', Math.round(total / 1024) + ' KB');
