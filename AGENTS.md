@@ -160,6 +160,24 @@ Rishav's name (2026-12-25) for the changes to everything but the hero. The hero'
 
 ## Decisions
 
+- 2026-12-30 — Release of the revised mountain profiles, shorter waterfront, steeper Bay Bridge, and diffused reflection into Projects.
+
+- 2026-12-30 — Restored a soft reflection into Projects. It starts at the hero’s lower edge and fades over 44% of the hero’s reference height, with a shorter clear band at the waterline.
+
+- 2026-12-30 — Exposed more of the Bagmati by raising Kathmandu and its waterfront 12 scene units. Restored the Bay Bridge’s steeper diagonal and brought its nearest tower back to the bottom edge.
+
+- 2026-12-30 — Shortened the waterfront by 40 scene units, brought the Bay Bridge’s nearest tower up into the composition, and kept the reflection below the first viewport as a short fade into Projects.
+
+- 2026-12-30 — Extended Shasta’s eastern slope by 16%, reduced Yosemite by 5% from the right edge, and gave Diablo a broader, lower profile behind the fog.
+
+- 2026-12-30 — Lowered the rear foothill and its haze by the same amount as Annapurna so they reveal the painted lower slopes again. The two nearer ridges keep their positions.
+
+- 2026-12-30 — Restored Annapurna’s original proportions and moved the whole painted range 21 scene units down after lighting. Moved Diablo 34 scene units to the right so its east shoulder overlaps Yosemite.
+
+- 2026-12-30: Matched the Annapurna reference by restoring the original snow, rock, lighting and all three foothill bands. The painted range is compressed vertically around its foot to retain the lower summit line. The California artwork carries over from the previous pass.
+
+- 2026-12-30: First pass for more sky on desktop. Lowered Annapurna, hid its middle foothill, brought the smaller Shasta level with Yosemite, shrunk Diablo and tucked its base into the thinner Bay fog. Re-rendered the wide and phone artwork. Updated desktop sizing to use the new skyline and kept the phone's framing.
+
 - 2026-12-26: **The hero shorter, Kathmandu lower, Twin Peaks from the front, one-way traffic** (Rishav; the first three made in `../migration-hero`, details in its CLAUDE.md). The pictures are 1080 × 532 now (they were 600, before that 480): `H` in `tools/render-hero-layers.mjs`, `MORE` 52 in `hero-sky.js`, `FERRY_BOX` in `hero-options.js`; keep `H` a multiple of 4. On phones and upright tablets the scene comes down by the 68 units its foot gave up (`LOWERED`, now a share of the screen and units), so the bridge still runs off a phone's screen: without that its deck met its own reflection in an arrowhead. All pictures and `ambient.json` made again. The top deck is one way, as on the real bridge: five lanes, 22 cars, all toward San Francisco. Checked in headless Chrome at 1920×1080, 1440×900, 1280×720, 820×1180, 390×844 (night and day), 375×812, 320×640, and in the app's pane (60 frames a second both ways). No real phone or Safari. Before: `~/.portfolio-preview/backup-before-shorter-foot-2026-12-26`. Awaiting Rishav's review.
 - 2026-12-25: **The hero goes on under its old foot: more of the Bay Bridge and more water, and much less reflection; the mountains' left sides fade on wide screens; new hills behind the skyline** (Rishav). Made in `../migration-hero` (its CLAUDE.md has the settings); all pictures rendered again.
   - (532 since 2026-12-26) **The pictures are 1080 × 600 now, not 480** (`H` in `tools/render-hero-layers.mjs`). In `place()` (`hero-sky.js`) `height` is still the hero down to its old foot, y 540, which everything on the page is measured by; `full` is the whole picture, `hidden` how much of its foot there is no room for, `last` the hero's own y at the screen's foot. Anything placed in % of the picture uses `full`.

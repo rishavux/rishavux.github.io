@@ -101,7 +101,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     orbs.forEach((el) => { el.style.setProperty('--u', `${u}px`); el.style.zIndex = S.x ? 1 : ''; });   // (over the melting ends, where there are any)
     // (the sun's glow keeps clear of the nav links: where it hangs close under them, as in a wide, low window, it draws in, so they stay easy to read)
     orbs[1].style.setProperty('--spread', S.phone ? 9.5 : Math.min(9.5, Math.max(4.5, (y - S.nav / 2) / (u * 4.8) * trial('spread', 4.2))).toFixed(2));
-    const now = `${S.view}x${S.w}x${S.h}x${S.last}x${innerHeight}${clear}`;
+    const now = `${S.view}x${S.w}x${S.h}x${S.top}x${innerHeight}${clear}`;
     if (starred !== now) { starred = now; drawStars(u); }
   }
   // How they set, and rise (phones): on one wheel, a true circle round the middle of the screen (Rishav, 2026-12-29: "moving circularly. the arch should be circular and
@@ -191,7 +191,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const groups = [];   // each a group that moves together: the element whose being on screen lets it, and how to start or stop it
   let traffic = null, ferry = null;
   const WAKE = 6;   // (the pieces of the ferry's wake)
-  const FERRY_BOX = { left: 62, top: 364.8 / 5.32, width: 50, height: 105.6 / 5.32 };   // (% of the hero, whose picture is 1080 x 532: the ferry's box)
+  const FERRY_BOX = { left: 62, top: 364.8 / 4.92, width: 50, height: 105.6 / 4.92 };   // (% of the hero, whose picture is 1080 x 492: the ferry's box)
   // the ferry's way, in % of the hero, along its waterline: from off the right edge to the Bay Bridge (fading out over the last
   // `fade`, before the near tower), at `speed` % a second, then `gap` seconds before the next comes in
   const FERRY_WAY = { from: 106, to: 72, fade: 3.5, speed: 0.6, gap: 5, enter: 1.8 };
@@ -355,16 +355,16 @@ window.heroOptions = async ({ ease, sky, out }) => {
      meet. (They used to slide the other way, as a mirror does, with only the water's colour running down under it: it read as the hero splitting in two,
      its lower half sinking into the next section: Rishav, 2026-12-24.) */
   const DEPTH = sky.DEPTH;            // how far down it reaches, as a share of the hero's height
-  const SOFT = [0.0005, trial('soft', 0.03), 1.3];   // how diffused, at the waterline and at its far end (share of the hero's height), and how late that comes (1: evenly; more: later)
+  const SOFT = [0.0005, trial('soft', 0.045), 1.3];   // how diffused, at the waterline and at its far end (share of the hero's height), and how late that comes (1: evenly; more: later)
   const RIPPLE = trial('ripple', 1);  // how far the water's ripples break it up (0: a still mirror)
   const OWN = [trial('own', 0.45), 0.03];   // how much of the water's own colour lies over it (a reflection is fainter than the thing itself), and how soon after the waterline (share of the hero's height)
-  const CRISP = 0.09;                 // how far down it is as crisp as the hero itself, giving way (share of the hero's height)
-  const FADE = 2.1;                   // how it fades with depth (1: evenly; more: sooner)
+  const CRISP = 0.045;                 // how far down it is as crisp as the hero itself, giving way (share of the hero's height)
+  const FADE = 1.6;                   // how it fades with depth (1: evenly; more: sooner)
   const below = document.querySelector('.below'), pool = below.appendChild(document.createElement('div')), mirrors = {};   // (pool: fades with depth whatever is in it)
   pool.className = 'pool';
   const warmth = below.appendChild(document.createElement('div')); warmth.className = 'warmth';   // (phones: the low sun's light on the reflection, as .warm on the land)
   const veil = below.appendChild(document.createElement('div')); veil.className = 'veil';   // (over it, the section's own colour: it keeps the reflection closed until the landmarks come)
-  const CLOSED = 0.24;                // how far down the hero melts into the section while it is closed (share of the hero's height)
+  const CLOSED = 0.10;                // how far down the hero melts into the section while it is closed (share of the hero's height)
   // (wide screens: what lies under it is the opening screen's sky, standing still (.field), so it is a piece of that, held still too as the hero moves)
   let veiled = ''; const cover = veil.appendChild(document.createElement('canvas'));
   function drape(side) {   // (in the colour of the section on show: a phone's navy or day blue)
@@ -379,7 +379,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const c = sky.section(side).join(' '); if (c === veiled) return; veiled = c;
     veil.style.background = `linear-gradient(${Array.from({ length: 11 }, (_, n) => `rgb(${c} / ${ease(0, 1, n / 10).toFixed(3)}) ${(n * 10 * CLOSED / DEPTH).toFixed(2)}%`)})`;
   }
-  const sized = () => `${S.view}x${S.w}x${S.h}x${S.last}`, pause = () => new Promise((r) => setTimeout(r));
+  const sized = () => `${S.view}x${S.w}x${S.h}x${S.top}`, pause = () => new Promise((r) => setTimeout(r));
   const faded = (d) => (1 - ease(0, 1, d)) ** FADE, fades = `linear-gradient(${Array.from({ length: 21 }, (_, n) => `rgb(0 0 0 / ${faded(n / 20).toFixed(3)}) ${n * 5}%`)})`;
   pool.style.webkitMaskImage = pool.style.maskImage = fades;
   // a side's measures: how deep its reflection is, the size it is worked out at (k), where in the hero it starts, and the sky behind
@@ -586,7 +586,6 @@ window.heroOptions = async ({ ease, sky, out }) => {
   function layout() {
     S = sky.place(); choose();
     stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`;
-    stage.style.clipPath = S.hidden ? `inset(-100vh -100vw ${S.hidden}px)` : '';   // (what there is no room for at its foot: under .below, but that goes once the page has moved on)
     for (const s of shown) { s.size = {}; for (const n of [...SLIDE.map(([n]) => n), ...LANDMARKS]) if (s.L[n]) s.size[n] = [s.L[n].offsetWidth || 1, s.L[n].offsetHeight || 1]; }
     placeCars(); placeFerry(); placeFog();
     warm.style.top = `${S.top + S.height * 0.2}px`; warm.style.height = `${S.h - S.top - S.height * 0.2}px`;
@@ -594,7 +593,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     plane.style.width = `${wide}px`; plane.style.height = `${tall}px`; if (S.phone && !nightPlane.src) nightPlane.src = 'images/hero/plane-night.svg';
     plane.style.setProperty('--m', `${(wide / 64.83).toFixed(3)}px`);
     line.style.top = `${((S.phone ? spots.y + spots.u * 3.8 : S.nav) + flies.y) / 2}px`;   // in the open sky over the plane: under the nav bar, or on a phone, under the moon or sun
-    const now = `${S.view}x${S.w}x${S.h}x${S.last}${sets.wide?.ready}`;
+    const now = `${S.view}x${S.w}x${S.h}x${S.top}${sets.wide?.ready}`;
     if (drawnFor !== now) { drawnFor = now; edges(); }
     for (const key of S.phone ? ['night', 'day'] : ['wide']) if (!mirrors[key]?.now) airy(key);
     reflect();

@@ -125,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sinks = Math.min(Math.max(S.h, room), innerHeight) - 2 * px('--dock-top') - px('--photo-dock');   // (room: on an upright tablet the sky's ground ends lower than the hero does)
     // (Projects opens on the reflection from this deep on, where there is still something of it to see: where the hero ends higher up the screen, as on phones, only its last faint end was left)
     const DEEP = 0.12, bar = 2 * px('--dock-top') + px('--photo-dock');
-    lags = Math.max(0, Math.min(innerHeight * (1 - SLOWS) * 0.4, innerHeight + bar - S.h - DEEP * S.height));   // (0.4: at its slowest, still going up at 0.4 of the page's pace)
+    lags = Math.max(0, Math.min(innerHeight * (1 - SLOWS) * 0.4, Math.max(innerHeight, S.h) + bar - S.h - DEEP * S.height));   // (0.4: at its slowest, still going up at 0.4 of the page's pace)
 
     // At rest, the photo, name, title and arrow together sit in the
     // middle of the screen: as much space above the photo as below

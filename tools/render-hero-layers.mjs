@@ -29,7 +29,7 @@ const CLIP = { night: 'linear-gradient(to right, #000 46%, transparent 46%)', da
 const ours = (list) => (OWN ? list.filter((n) => OWN.includes(n)) : list);
 const [asked, out, dpr = '2', want, quality = 86] = process.argv.slice(2), url = SIDE ? `${asked}${asked.includes('?') ? '&' : '?'}${PHONE_QUERY}` : asked;   // (quality: the landmarks', made in context)
 mkdirSync(out, { recursive: true });
-const H = 532;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20), and its --foot (52 since 2026-12-26; it was 480, then 600 for a day). A whole number of BANDS (below); hero-sky.js (MORE) and hero-options.js (FERRY_BOX) have it too
+const H = 492;   // 540 minus the 60-unit sky crop plus the 12-unit waterfront extension. Keep divisible by BANDS.
 const profile = mkdtempSync(join(tmpdir(), 'hero-'));
 // (each browser gets a free port from the system and writes it into its own folder: a random one could be another run's, and then both drew in the same page)
 const port = () => { try { return readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return 1; } };
@@ -114,7 +114,7 @@ try {
   // ends the whole hero hides (in the middle's haze, behind Boudhanath), softened so each layer can stand alone
   // (the river's top edge too, which the steps hide in the finished hero: until they came, it was a hard line across the screen, Rishav, 2026-12-24. The
   // landmarks bring the true edge with them. On a wide screen only on the left: past the middle, `water` is the Pacific and the Bay)
-  const LOW = 28;   // (how much lower Kathmandu and its river stand since 2026-12-26: SIDES.lower in ../migration-hero/sides.js)
+  const LOW = 16;   // (how much lower Kathmandu and its river stand since 2026-12-26: SIDES.lower in ../migration-hero/sides.js)
   const RIVER = `linear-gradient(to bottom, ${[['#000', 400], ['rgb(0 0 0 / .5)', 424], ['transparent', 445], ['rgb(0 0 0 / .05)', 450], ['rgb(0 0 0 / .2)', 456], ['rgb(0 0 0 / .5)', 463], ['rgb(0 0 0 / .8)', 470], ['#000', 478]].map(([c, y]) => `${c} ${y + LOW}px`).join(', ')})`;
   const river = { night: { water: RIVER }, day: {} }[SIDE] || { water: `${RIVER}, linear-gradient(to right, transparent 400px, #000 560px)` };
   // (Diablo's too until 2026-12-25; it stands in front of Yosemite now, with a right end of its own)
