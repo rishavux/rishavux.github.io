@@ -16,7 +16,7 @@
 window.heroSky = ({ ease }) => {
   const LOW = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#10163F'], [0.3, '#2A2E68'], [0.37, '#675789'], [0.44, '#B07A8E'], [0.5, '#E09C88'], [0.56, '#F2C89A'], [0.62, '#EEDFC0'], [0.69, '#BFDFF6'], [0.78, '#7ABAF6'], [0.89, '#3A8CEE'], [1, '#1562DC']];   // at the horizon
   const HIGH = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#0F153D'], [0.3, '#232A64'], [0.37, '#3F4488'], [0.44, '#6066AC'], [0.5, '#828AC8'], [0.56, '#97A9E1'], [0.62, '#97B8EE'], [0.69, '#87BBF5'], [0.78, '#64A5F0'], [0.89, '#3382E9'], [1, '#1158D3']];   // overhead
-  const HORIZON = 318, REACH = 290, MIDDLE = 0.53, NARROW = 5.5, STRENGTH = 0.92, BELOW = 0.34, VIBRANCE = 1.15;
+  const HORIZON = 364, REACH = 290, MIDDLE = 0.53, NARROW = 5.5, STRENGTH = 0.92, BELOW = 0.34, VIBRANCE = 1.15;
   // Phones: all night or all day, the same right across, changing only with height ([the hero's y, colour]; 318 is the horizon, above 60 the sky over it).
   // horizon: what the phone's pictures are lit with (tools/phone-side.mjs).
   // rest: the opening screen's own colours, from y 60 down to its foot, where only the sky shows. By day it goes no paler than a clear light blue
@@ -89,43 +89,51 @@ window.heroSky = ({ ease }) => {
   // The hero goes on 52 of its own units (MORE) under y 540, where it used to end: down to the base of the Bay Bridge's nearest pillar (Rishav, 2026-12-26: the 120
   // of the day before "went way too far"). Why it goes on at all (Rishav, 2026-12-25: "Right now the reflection part
   // is pretty big, we can just reveal more of the bay bridge and some more water"). It takes the reflection's room first (LOWERED: and there the whole scene comes down
-  // by up to this share of the screen too, so little of the reflection is left); where the old foot already stood at the screen's, the scene goes up instead, as far as
-  // the open sky allows (AIR: the least of it over the summits, in px and as a share of the width; what is over that gives EASILY units first, then half)
+  // by up to this share of the screen too, so little of the reflection is left); on wide screens FIT, below, decides the rest
   // LOWERED: of the screen's height, and of the hero's units: the 68 its foot gave up on 2026-12-26, so that on phones the bridge still runs off the screen and
   // on upright tablets no more of the water is reflection than before
-  const MORE = 52, LOWERED = [0.07, 68], AIR = [130, 0.085], EASILY = 40;
-  const AREA = 0.62, RIDGE = 0.275, ORBS = 60, SUMMIT = 0.244;   // SUMMIT: how far down the hero its highest summits reach; RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
-  // Sky first (Rishav, 2026-12-29: a heading is to stand in the open sky, and on small tablets and phones on their side the scene left it no room): between the nav bar and
-  // the summits there is always at least share of the screen's height, up to most px, set aside before the scene is measured. What then doesn't fit goes under the foot of
-  // the screen, water first, up to cut of the scene's height; only after that does the scene stand smaller than the screen is wide. For phones on their side and tablets;
-  // laptops and desktops as they were (?room=1: there too; ?room=0: nowhere)
-  const FIRST = { share: 0.26, most: 200, cut: 0.24 }, room = new URLSearchParams(location.search).get('room'), roomy = matchMedia('(max-height: 480px), (max-width: 1024px), (pointer: coarse)');
+  const MORE = 52, LOWERED = [0.07, 68];
+  const AREA = 0.62, SUMMIT = [0.413, 0.244], RIDGE = 0.4375;   // SUMMIT: how far down the hero its highest summits reach: on wide screens (lower since 2026-12-29, both sides), on phones; RIDGE: and the mountains at its two sides, on wide screens
+  // One hero for every wide screen (Rishav, 2026-12-29: "flexible enough that they adjust to accommodate for a wider screen … a significant sky space and the full width of the artifacts",
+  // "just a spacing / sizing thing rather than recreating for different screens", nothing "cut off prematurely"). In this order:
+  //   sky: a share of the screen's height, under the nav bar, is open sky before anything else is measured: the first where the scene then fills the screen from side to side, less and less,
+  //   down to the second, the further apart its two sides have to stand, so a low window has neither tiny landmarks nor hardly any sky;
+  //   the scene, whole, from its summits to the base of the bridge's nearest pillar, is as large as the rest of the height takes, and never wider than the screen;
+  //   apart: where that leaves it narrower than the screen, its two sides move apart to the screen's edges, the dawn and the ocean between them opening out, by up to this share of its
+  //   own width; on a screen wider still ("some screens are ridiculously tall or wide", "for ultra wide screens, we can just create a dark margin") it stands in the middle, its ends
+  //   going out into the dark (margins() in hero-options.js). Taller screens have it at their foot, as wide as they are, and the rest is sky.
+  // To try others: ?fit.sky=0.3&fit.low=0.2&fit.apart=0.5
+  const asks = (name, value) => { const v = new URLSearchParams(location.search).get(name); return v === null ? value : +v; };
+  const FIT = { sky: [asks('fit.sky', 0.33), asks('fit.low', 0.24)], apart: asks('fit.apart', 0.36), least: 240, out: [0.045, 0.08] };   // (least: the scene is never narrower, px; out: how far into its two ends the dark margins come, as shares of its width: on the left short of Dharahara)
+  const DARK = [2, 3, 10];   // (their colour: the night's own)
+  // …and where in the hero that opening out happens, in its own units: a little at first, most in the middle, so the sky's colours stay with the things they light
+  const OPENS = [390, 690];
   let sinks = 0;   // (how much lower the horizon's glow is on the opening screen, whose horizon is the foot of the screen)
   let S = {}, drop = 0, drawnFor = '', side = 0, bar = [];   // (bar: the sky's colours behind the docked nav bar: a phone's night and day; on wide screens, from the left to the right)
   try { side = localStorage.getItem('side') === 'day' ? 1 : 0; } catch {}
   function place() {
     const view = document.documentElement.clientWidth, phone = view < 480;   // (upright phones only; from 480 px up, both sides: Rishav, 2026-12-29. It was 641, and one side, that wide, filled the screen. The same number in script.js and the CSS)
     const css = getComputedStyle(document.documentElement), v = (n) => parseFloat(css.getPropertyValue(n)), nav = v('--dock-top') * 2 + v('--photo-dock');
-    const land = view / SHOWN / 2.25 * (1 - SUMMIT), sky = Math.max(PHONE_SKY_LEAST[0], view * PHONE_SKY_LEAST[1]);   // (phones: the scene's height from the summits down, and the sky wanted over them)
+    const land = view / SHOWN / 2.25 * (1 - SUMMIT[1]), sky = Math.max(PHONE_SKY_LEAST[0], view * PHONE_SKY_LEAST[1]);   // (phones: the scene's height from the summits down, and the sky wanted over them)
     const h = phone ? Math.round(Math.max(innerHeight * PHONE_AREA, Math.min(innerHeight * PHONE_MOST, nav + sky + land), nav + 130 + land))   // (a very short window: taller than the screen, and the rest of it scrolls up)
       : Math.min(innerHeight, Math.max(view * AREA, view / 2.25 + 190, innerHeight * TALL));
-    const first = !phone && (room === null ? roomy.matches : room !== '0'), least = first ? Math.min(FIRST.most, innerHeight * FIRST.share) : 0;   // (least: the open sky set aside)
-    // wide screens: the whole width, but for a very wide, low window, with no room left for the moon and the sun: there it stands smaller, in the
-    // middle, its two ends melting into the sky (edges() in hero-options.js)
-    let w = phone ? view / SHOWN : Math.min(view, Math.max(view * 0.4, (first ? (h - nav - least) / (1 - SUMMIT - FIRST.cut) : (h - nav - ORBS) / (1 - RIDGE)) * 2.25));
-    if (!phone && view - w < view * 0.03) w = view;
-    // (its foot on the area's foot: the river and the ocean show whole, Rishav, 2026-12-22, but where the sky comes first. And on a whole px that is a whole
-    // point of the screen too: at a part of one, the layers that meet there each round it their own way, and a hairline shows along the waterline)
+    const high = (540 + MORE - 60 - SUMMIT[0] * 480) / 1080;   // (wide screens: the scene's height from the summits to its foot, as a share of its width)
+    const fits = (w) => { const far = Math.min(1, (view - w) / w / FIT.apart); return (h - nav - h * (FIT.sky[0] + (FIT.sky[1] - FIT.sky[0]) * far)) / high >= w; };   // (is there room for it this wide, with the sky it is to have there?)
+    let most = view; if (!phone && !fits(view)) { let a = 1, b = view; for (let n = 0; n < 30; n++) { const m = (a + b) / 2; if (fits(m)) a = m; else b = m; } most = Math.max(FIT.least, Math.round(a)); }
+    const w = phone ? view / SHOWN : Math.min(view, most), gap = phone ? 0 : Math.min(view - w, Math.round(w * FIT.apart)), x = phone ? 0 : Math.round((view - w - gap) / 2);
+    // (its foot on a whole px that is a whole point of the screen too: at a part of one, the layers that meet there each round it their own way, and a hairline shows along the waterline)
     const dots = devicePixelRatio || 1, step = [1, 2, 3, 4, 5, 8].find((n) => Math.abs(n * dots - Math.round(n * dots)) < 0.02) || 1 / dots;
     const height = w / 2.25, unit = w / 1080, wanted = MORE * unit, under = Math.min(wanted, Math.max(0, innerHeight - h));   // (height: down to y 540, what everything on the page is measured by; under: how much of the rest there is room for under it)
-    const spare = phone ? 0 : Math.max(0, h - height * (1 - SUMMIT) - nav - Math.max(AIR[0], view * AIR[1], least)), up = Math.min(wanted - under, Math.min(spare, EASILY * unit) + 0.5 * Math.max(0, spare - EASILY * unit));
     const foot = Math.round((h + under + Math.min(innerHeight * LOWERED[0] + LOWERED[1] * unit, Math.max(0, innerHeight - h - under))) / step) * step;
-    const full = Math.round((480 + MORE) * unit * dots) / dots, usual = wanted - under - up, down = first ? Math.min(height * FIRST.cut, Math.max(0, nav + least - (foot + usual - full + height * SUMMIT))) : 0;   // (down: how much further the scene goes down for that sky)
-    const hidden = Math.round((usual + down) / step) * step, top = foot + hidden - full;   // (full: the whole picture's height; hidden: how much of its foot there is no room for)
+    const full = Math.round((480 + MORE) * unit * dots) / dots, hidden = phone ? Math.round((wanted - under) / step) * step : 0, top = foot + hidden - full;   // (full: the whole picture's height; hidden: on a phone, how much of its foot there is no room for: wide screens show all of it)
     // (lap: how far the section below starts over the hero's foot, so no gap can show between them, nor the hero's last row, half sky, as they move)
-    S = { w, x: phone ? 0 : (view - w) / 2, h: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, full, hidden, last: 540 + MORE - hidden / unit, top, nav, peak: top + height * SUMMIT, ridge: top + height * RIDGE };
+    S = { w, gap, x, out: FIT.out.map((v) => v * w), h: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, full, hidden, last: 540 + MORE - hidden / unit, top, nav, peak: top + height * SUMMIT[+phone], ridge: top + height * RIDGE };
     S.u = Math.min(Math.max(w, 760) / 100, phone ? (S.peak - nav) / 6 : (S.ridge - nav) / 5.5);   // (what the moon and the sun are measured in: never too small on a phone; wide screens: by the mountains under them, lower than the summits)
-      // peak: where the highest summits reach; last: the hero's own y at its foot
+      // peak: where the highest summits reach; last: the hero's own y at its foot; gap: how far apart its two sides stand; x: how wide the margin is at either end, on a very wide screen
+    // where one of the hero's own x is on the screen, and which one is at a point of it: its left side as it stands, its right side gap further on, the sky and the ocean eased from the one to the other
+    const eased = (v) => { const t = Math.min(1, Math.max(0, (v - OPENS[0]) / (OPENS[1] - OPENS[0]))); return t * t * t * (t * (6 * t - 15) + 10); };
+    S.to = (v) => x + v * unit + gap * eased(v);
+    S.at = (px) => { let a = -1e4, b = 1e4; for (let n = 0; n < 40; n++) { const m = (a + b) / 2; if (S.to(m) < px) a = m; else b = m; } return (a + b) / 2; };
     return S;
   }
   // a phone's sky: one colour across, changing only with height
@@ -162,11 +170,12 @@ window.heroSky = ({ ease }) => {
     const reach = Math.max(REACH, (S.top / u + HORIZON - 60) * 0.72);
     const img = x.createImageData(W, H); let o = 0, a = 5;
     const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    const across = Array.from({ length: W }, (_, i) => S.at(i / (W - 1) * S.view) / 1080);
     for (let j = 0; j < H; j++) {
       const y = Math.min(540, S.last - (1 - j / (H - 1)) * units), deep = 0.22 * Math.min(1, Math.max(0, 1 - (y - 60) / 480 / 0.55)), pale = 0.04 * Math.max(0, Math.min(1, ((y - 60) / 480 - 0.55) / 0.45));
       for (let i = 0; i < W; i++) {
         // (its colours run across the hero, wherever that stands, and hold on past its ends)
-        const at = (i / (W - 1) * S.view - S.x) / S.w, off = at - MIDDLE, up = (HORIZON - y) / reach, c0 = Math.min(1, Math.max(0, at)) * (W - 1), i0 = Math.min(W - 2, Math.floor(c0 + 1e-9)), f = Math.max(0, c0 - i0);
+        const at = across[i], off = at - MIDDLE, up = (HORIZON - y) / reach, c0 = Math.min(1, Math.max(0, at)) * (W - 1), i0 = Math.min(W - 2, Math.floor(c0 + 1e-9)), f = Math.max(0, c0 - i0);
         const t = up > 0 ? soft(up * (1 + NARROW * off * off * 4) + 0.02) * STRENGTH : soft((y - HORIZON) / (540 - HORIZON)) * BELOW;
         const [L, A, B] = low[i0].map((v, k) => { const lo = v + (low[i0 + 1][k] - v) * f, hi = high[i0][k] + (high[i0 + 1][k] - high[i0][k]) * f; return lo + (hi - lo) * t; });
         const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
@@ -184,7 +193,8 @@ window.heroSky = ({ ease }) => {
     // the same sky, as it stands on the opening screen, behind Projects, About and the footer (Rishav, 2026-12-27: "the same gradient as it appears in the beginning with lighter blue on the right")
     copy(ground0);
     const row = Math.round((S.nav / 2 + drop) / tall * (H - 1)) * W * 4;
-    bar = Array.from({ length: 17 }, (_, n) => { const i = row + Math.round(n / 16 * (W - 1)) * 4; return mix([...img.data.slice(i, i + 3)], SHADE, SHADE[3]); });
+    const under = (px) => (S.x > 0 ? Math.max(1 - ease(S.x, S.x + S.out[0], px), ease(S.view - S.x - S.out[1], S.view - S.x, px)) : 0);   // (how much of the dark margins lies there)
+    bar = Array.from({ length: 33 }, (_, n) => { const i = row + Math.round(n / 32 * (W - 1)) * 4; return mix(mix([...img.data.slice(i, i + 3)], SHADE, SHADE[3]), DARK, under(n / 32 * S.view)); });
   }
   // (wide screens: the opening screen's sky, as a picture of its own)
   function copy(c) { c.width = canvas.width; c.height = canvas.height; c.style.width = `${S.view}px`; c.style.height = `${S.h + drop}px`; c.getContext('2d').drawImage(canvas, 0, 0); }
@@ -210,7 +220,7 @@ window.heroSky = ({ ease }) => {
       const l = light(), c = mix(bar[0], bar[1], l.day).map((v) => v * (1 - l.dusk));
       return { paint: ink(c, +(GLASS[0] + (GLASS[1] - GLASS[0]) * l.day).toFixed(3)), solid: ink(c) };
     },
-    opened: (v) => { opened = v; }, DEPTH, copy,
+    opened: (v) => { opened = v; }, DEPTH, DARK, copy,
     lifted: (v) => { if (v !== undefined) lifted = v; return lifted; },
     meets: (d, to) => (to ? d > MEET[0] : d < MEET[1]),   // (turning to that side, has it started to show?)
     turn: (to) => { if (to !== undefined) turn = to; return turn; },   // (0 night, 1 day, and everything between; script.js moves it)

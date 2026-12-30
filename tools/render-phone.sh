@@ -12,4 +12,7 @@ one() {
 }
 one night 2 & night=$!
 one day 2 & day=$!
-wait $night && wait $day
+wait $night && wait $day || exit 1
+# and what the page draws and moves itself there (the pyre, the cars, the ferry): on phones things stand where they did before the wide layout of 2026-12-29
+layout=$(node -e "import('./tools/phone-side.mjs').then((m) => console.log(m.PHONE_QUERY))")
+node tools/render-hero-layers.mjs "http://localhost:5175/terrain.html?$layout" images/hero/phone 1 ambient

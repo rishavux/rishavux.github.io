@@ -204,7 +204,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const behind = (x, y, w, h) => [x - 4, y - 3, x + w + 4, y + h + 3].map(Math.round);
     heavens?.layout(!phone.matches ? [behind(N.left, N.top, N.width, N.height), behind(T.left, T.top, T.width, T.height)] : [behind(T.left, T.top, T.width, T.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])]);
     hero?.layout();
-    if (flyer) { flyer.light(dark()); flyer.layout({ x: restN.x, y: T.bottom + under + button.offsetHeight / 2, long: button.offsetWidth }, hero?.hover()); }
+    if (flyer) { flyer.light(dark()); flyer.layout({ x: restN.x, y: T.bottom + under + button.offsetHeight / 2, long: button.offsetWidth }, SETTINGS.hero ? window.planeSpot(S) : null); }
     if (air) fly(air.way, air.at);
     render(progress());
   }
@@ -352,7 +352,7 @@ document.addEventListener('DOMContentLoaded', () => {
     for (const offset of times) places(p(offset)).forEach(([, transform, opacity, inset], i) => frames[i].push(inset !== undefined ? { offset, inset } : opacity === undefined ? { offset, transform } : { offset, transform, opacity }));
     const anims = at0.map(([el], i) => el.animate(frames[i], { duration: ms, fill: 'both' }));
     if (at) anims.forEach((x) => { x.currentTime = at; });
-    if (flyer && hero) flyer.fly(end > start, (at) => sky.shift(clamp01((start + (end - start) * at / ms) / END() / SETTINGS.dockAt)), ms, at, end > start ? null : hero.drift());
+    if (flyer && SETTINGS.hero) flyer.fly(end > start, (at) => sky.shift(clamp01((start + (end - start) * at / ms) / END() / SETTINGS.dockAt)), ms, at, end > start || !hero ? null : hero.drift());
     flight = { way, anims, at: () => anims[0].currentTime ?? 0 };
   }
   // …and back to this script (whoever calls it draws the frame next)
@@ -370,6 +370,7 @@ document.addEventListener('DOMContentLoaded', () => {
     track.style.height = docked ? `${innerHeight}px` : '';
     wasEnd = END(); if (Math.abs(scrollY - wasEnd - past) > 0.5) scrollTo({ top: wasEnd + past, behavior: 'instant' });
   }
+  const over = () => (hero || !SETTINGS.hero ? 'hero' : 'waits');   // (the plane, once it is there: the hero's own takes over; or, that still to come, it hovers on and waits)
   function play(toEnd) {
     if (toEnd && docked) return;
     if (forming) { forming.rate = 4; forming.then = () => home(); return; }   // (sent back before the hero is whole: that first, quickly)
@@ -381,19 +382,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!queued) { queued = true; const t0 = performance.now(); (function look() { if (hero.has(sky.side()) || performance.now() - t0 > 2500) { late = true; queued = false; play(true); late = false; } else setTimeout(look, 60); })(); }
       return;
     }
-    if (reduceMotion) { flyer?.set(toEnd ? 'hero' : 'rest'); scrollTo(0, end); dock(toEnd); render(progress()); return; }   // (docked: or the sections below could not be scrolled to)
+    if (reduceMotion) { flyer?.set(toEnd ? over() : 'rest'); scrollTo(0, end); dock(toEnd); render(progress()); return; }   // (docked: or the sections below could not be scrolled to)
     playing = true; arriving = toEnd; flick = { from: performance.now(), top: 0, at: 0, over: false };
     const start = scrollY;
     const ms = hero ? (toEnd ? SETTINGS.form : SETTINGS.unform) : toEnd ? SETTINGS.down : SETTINGS.back;
     document.body.classList.add('is-moving');
-    if (flyer && !hero) flyer.set(toEnd ? 'hero' : 'rest');   // (no hero to fly to: it goes, and comes back, at once)
+    if (flyer && !SETTINGS.hero) flyer.set(toEnd ? 'hero' : 'rest');   // (no hero to fly to, ?hero=0: it goes, and comes back, at once)
     fly({ start, end, ms });
     const t0 = performance.now();
     requestAnimationFrame(function step(now) {
       const t = clamp01((flight ? flight.at() : now - t0) / ms);
       if (toEnd && hero && t < 1 && t * ms >= Math.max(SETTINGS.early, SETTINGS.down, flyer ? flyer.FLY.in : 0)) { release(t * ms, start, end, ms); return; }   // (the browser's own clock for the move, so the landscape keeps in step with it)
       scrollTo(0, start + (end - start) * t);
-      if (t === 1) { ground(); flyer?.set(toEnd ? 'hero' : 'rest'); }
+      if (t === 1) { ground(); flyer?.set(toEnd ? over() : 'rest'); }
       render(progress());   // same frame as the scroll, not one behind
       if (t < 1) requestAnimationFrame(step);
       else { playing = arriving = false; if (toEnd) { scrollTo(0, END()); dock(true); }
@@ -649,8 +650,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!loading) {   // late (a slow connection): the move has played without it, so once that is over it simply fades in
         (function look() {
           if (playing) { setTimeout(look, 100); return; }
-          hero = ready; measure(); document.body.classList.add('hero-ready');
-          for (const el of scene.querySelectorAll(':scope > :not(.sky, .phone-sky, .nav-shade, .rest-shade, .below, .stars, .orb)')) el.animate([{ opacity: 0 }, {}], { duration: 1400, easing: 'ease-out' });
+          hero = ready; if (flyer?.at() === 'waits') flyer.set('hero'); measure(); document.body.classList.add('hero-ready');   // (the hero's own plane is there at once, in its place; all else fades in round it)
+          for (const el of scene.querySelectorAll(':scope > :not(.sky, .phone-sky, .nav-shade, .rest-shade, .below, .stars, .orb, .flyer, .plane)')) el.animate([{ opacity: 0 }, {}], { duration: 1400, easing: 'ease-out' });
         })();
         return;
       }
