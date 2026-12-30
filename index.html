@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Rishav Gautam — Product Designer</title>
-<meta name="description" content="Rishav Gautam, product designer — portfolio and case studies." />
+<title>Rishav Gautam — AI-Native Product Designer</title>
+<meta name="description" content="Rishav Gautam, AI-native product designer — portfolio and case studies." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600&family=Inter:wght@400;500&family=Nunito+Sans:wght@600&display=swap" rel="stylesheet" />
@@ -25,13 +25,12 @@
        to the corner; the hero itself comes in after them on the scroll (hero-options.js). Once the hero is in, scrolling on
        carries the whole area up and away, and the next section follows. On phones one side shows at a time, all night
        or all day, and the switch beside the menu turns one into the other: the moon sets, all goes dark, the sun rises. -->
-  <!-- phones: the opening screen's sky, standing still behind the sections and the footer (hero-sky.js) -->
-  <div class="field" aria-hidden="true"></div>
+  <!-- the opening screen's sky, standing still behind the sections and the footer (hero-sky.js) -->
+  <div class="field" aria-hidden="true"><canvas></canvas></div>
   <div class="scene" id="scene">
     <canvas class="sky" id="sky" aria-hidden="true"></canvas>
-    <!-- phones: the day's sky over the night's, the dark between them, the light on the horizon as the sun comes or goes,
-         and the dawn colours one sky turns into the other through on the opening screen -->
-    <div class="phone-sky" aria-hidden="true"><canvas class="sky" id="sky-day"></canvas><i class="foot"></i><i class="dusk"></i><i class="glow"></i><i class="hue"></i></div>
+    <!-- phones: the day's sky over the night's, the dark between them, the light on the horizon as the sun comes or goes -->
+    <div class="phone-sky" aria-hidden="true"><canvas class="sky" id="sky-day"></canvas><i class="foot"></i><i class="dusk"></i><i class="glow"></i></div>
     <div class="nav-shade" aria-hidden="true"></div>
     <div class="below" aria-hidden="true"></div>
     <div class="rest-shade" aria-hidden="true"></div>
@@ -42,10 +41,10 @@
   <!-- The nav bar's glass: once the page moves on and the moon or the sun comes up to the bar, it keeps the colour it docked in (script.js, tint()) -->
   <div class="nav-glass" id="nav-glass" aria-hidden="true"></div>
 
-  <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, Product Designer">
+  <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, AI-Native Product Designer">
     <img class="lockup-photo" src="images/profile.jpg" alt="" width="1000" height="1000" />
     <span class="lockup-name">Rishav Gautam</span>
-    <span class="lockup-title"><span class="lockup-box" aria-hidden="true"></span>Product Designer<span class="lockup-place"> | SF Bay Area</span></span>
+    <span class="lockup-title"><span class="lockup-box" aria-hidden="true"></span>AI-Native Product Designer</span>
   </a>
 
   <!-- The nav bar: the page's three sections. Hidden at rest; slides in from the right as the
@@ -68,8 +67,6 @@
     <a href="#top">Home</a>
     <a href="#projects">Projects</a>
     <a href="#about">About</a>
-    <!-- (phones: the same night/day switch in the menu; script.js puts a copy of #side-btn between the two words) -->
-    <div class="menu-side" id="menu-side"><span data-side="0" aria-hidden="true">Dark mode</span><span data-side="1" aria-hidden="true">Light mode</span></div>
   </nav>
 
   <!-- The arrow. What shows of it is the plane, in the scene; this is what takes the click (?plane=0: the round arrow) -->

@@ -29,7 +29,7 @@ const CLIP = { night: 'linear-gradient(to right, #000 46%, transparent 46%)', da
 const ours = (list) => (OWN ? list.filter((n) => OWN.includes(n)) : list);
 const [asked, out, dpr = '2', want, quality = 86] = process.argv.slice(2), url = SIDE ? `${asked}${asked.includes('?') ? '&' : '?'}${PHONE_QUERY}` : asked;   // (quality: the landmarks', made in context)
 mkdirSync(out, { recursive: true });
-const H = 600;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20), and its --foot (120 since 2026-12-25; it was 480)
+const H = 532;   // the hero's height for a 1080 width: 540 less its --sky-cut (60 since 2026-12-20), and its --foot (52 since 2026-12-26; it was 480, then 600 for a day). A whole number of BANDS (below); hero-sky.js (MORE) and hero-options.js (FERRY_BOX) have it too
 const profile = mkdtempSync(join(tmpdir(), 'hero-'));
 // (each browser gets a free port from the system and writes it into its own folder: a random one could be another run's, and then both drew in the same page)
 const port = () => { try { return readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return 1; } };
@@ -114,7 +114,8 @@ try {
   // ends the whole hero hides (in the middle's haze, behind Boudhanath), softened so each layer can stand alone
   // (the river's top edge too, which the steps hide in the finished hero: until they came, it was a hard line across the screen, Rishav, 2026-12-24. The
   // landmarks bring the true edge with them. On a wide screen only on the left: past the middle, `water` is the Pacific and the Bay)
-  const RIVER = 'linear-gradient(to bottom, #000 400px, rgb(0 0 0 / .5) 424px, transparent 445px, rgb(0 0 0 / .05) 450px, rgb(0 0 0 / .2) 456px, rgb(0 0 0 / .5) 463px, rgb(0 0 0 / .8) 470px, #000 478px)';
+  const LOW = 28;   // (how much lower Kathmandu and its river stand since 2026-12-26: SIDES.lower in ../migration-hero/sides.js)
+  const RIVER = `linear-gradient(to bottom, ${[['#000', 400], ['rgb(0 0 0 / .5)', 424], ['transparent', 445], ['rgb(0 0 0 / .05)', 450], ['rgb(0 0 0 / .2)', 456], ['rgb(0 0 0 / .5)', 463], ['rgb(0 0 0 / .8)', 470], ['#000', 478]].map(([c, y]) => `${c} ${y + LOW}px`).join(', ')})`;
   const river = { night: { water: RIVER }, day: {} }[SIDE] || { water: `${RIVER}, linear-gradient(to right, transparent 400px, #000 560px)` };
   // (Diablo's too until 2026-12-25; it stands in front of Yosemite now, with a right end of its own)
   const fade = SIDE === 'day' ? {} : { fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: 'linear-gradient(to right, #000 27%, transparent 34%)' };
@@ -175,25 +176,28 @@ try {
           const b = e.getBBox(); return b.width * b.height > 20;
         });
         const behind = (x, y) => { const p = svg.createSVGPoint(); p.x = x; p.y = y; return solid.some((e) => e.isPointInFill(p)); };
-        const span = R.end - R.start, h = R.top + 0.4, wMax = R.w(R.end);
-        const a0 = R.at(R.end, 0, h), a1 = R.at(R.end - 1, 0, h), c0 = cap(...a0), c1 = cap(...a1), b1 = cap(...R.at(R.end, 1, h));
+        // the top deck is one way, all five lanes toward San Francisco, as on the real bridge (Rishav, 2026-12-26; it had two each way)
+        const LANES = [-0.8, -0.4, 0, 0.4, 0.8].map((v) => v * R.halfWidth), h = R.top + 0.4;
+        // (as far as the road shows: they come in over the last few metres before the picture's foot, not over what lies below it)
+        let end = R.end; while (end > R.start && LANES.some((v) => cap(...R.at(end, v, h)).y > ${H} + 1)) end -= 2;
+        const span = end - R.start, wMax = R.w(end);
+        const a0 = R.at(end, 0, h), a1 = R.at(end - 1, 0, h), c0 = cap(...a0), c1 = cap(...a1), b1 = cap(...R.at(end, 1, h));
         const car = { len: +(4.6 * Math.hypot(c0.x - c1.x, c0.y - c1.y) / 1080 * 100).toFixed(4), wid: +(1.9 * Math.hypot(b1.x - c0.x, b1.y - c0.y) / 1080 * 100).toFixed(4), angle: +(Math.atan2(c0.y - c1.y, c0.x - c1.x) * 180 / Math.PI).toFixed(2), across: +(Math.atan2(b1.y - c0.y, b1.x - c0.x) * 180 / Math.PI).toFixed(2) };   // (its length along the road, its width across it, and those two directions on the picture)
-        const lanes = [-7.4, -3.1, 3.1, 7.4].map((v) => {
-          const away = v > 0;   // (these head off toward San Francisco)
+        const lanes = LANES.map((v) => {
           // where the lane is hidden: dense samples, then the edges of each hidden stretch
           const hid = [];
           for (let i = 0, was = false, from = 0; i <= 600; i++) {
             const u = R.start + (span * i) / 600, now = behind(...R.at(u, v, h));
             if (now && !was) from = u; if (!now && was && u - from > 5) hid.push([from, u]); was = now;
           }
-          const fade = 5, far = R.start + span * 0.04, us = new Set();
+          const fade = 5, near = 16, far = R.start + span * 0.04, us = new Set([end - near]);
           for (let i = 0; i <= 20; i++) us.add(R.start + (span * i) / 20);
-          hid.forEach(([a, b]) => [a - fade, a, b, b + fade].forEach((u) => us.add(Math.min(R.end, Math.max(R.start, u)))));
+          hid.forEach(([a, b]) => [a - fade, a, b, b + fade].forEach((u) => us.add(Math.min(end, Math.max(R.start, u)))));
           us.add(far);
-          const shown = (u) => Math.min(1, (u - R.start) / (far - R.start), ...hid.map(([a, b]) => (u <= a - fade || u >= b + fade) ? 1 : u < a ? (a - u) / fade : u > b ? (u - b) / fade : 0));
-          const keys = [...us].sort((x, y) => x - y).map((u) => { const c = cap(...R.at(u, v, h)); return [+((away ? R.end - u : u - R.start) / span).toFixed(4), +(c.x / 1080 * 100).toFixed(3), +(c.y / ${H} * 100).toFixed(3), +(R.w(u) / wMax).toFixed(3), +shown(u).toFixed(2)]; });
-          if (away) keys.reverse();
-          return { away, keys, hidden: hid.length };
+          const shown = (u) => Math.min(1, (u - R.start) / (far - R.start), (end - u) / near, ...hid.map(([a, b]) => (u <= a - fade || u >= b + fade) ? 1 : u < a ? (a - u) / fade : u > b ? (u - b) / fade : 0));
+          const keys = [...us].sort((x, y) => x - y).map((u) => { const c = cap(...R.at(u, v, h)); return [+((end - u) / span).toFixed(4), +(c.x / 1080 * 100).toFixed(3), +(c.y / ${H} * 100).toFixed(3), +(R.w(u) / wMax).toFixed(3), +shown(u).toFixed(2)]; });
+          keys.reverse();   // (from us, off toward the city)
+          return { keys, hidden: hid.length };
         });
         return { car, lanes, metres: Math.round(span) };
       })();
@@ -411,7 +415,7 @@ try {
     // (and without the pieces the page draws and moves itself: see ambient)
     await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
     if (+dpr > 2) {
-      // at 3 times the size, in bands, joined afterwards: since the hero is 600 tall, Chrome ran out of room for it whole, and left the river, the bay and more out without a word (2026-12-25)
+      // at 3 times the size, in bands, joined afterwards: since the hero is taller, Chrome ran out of room for it whole, and left the river, the bay and more out without a word (2026-12-25)
       const BANDS = 4, high = H / BANDS, got = [];
       await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: high, deviceScaleFactor: +dpr, mobile: false });
       for (let k = 0; k < BANDS; k++) { await run(`{ const s = document.getElementById('hero').style; s.setProperty('height', '${H}px', 'important'); s.setProperty('top', '${-k * high}px', 'important'); } ${settle}`); await sleep(600); got.push((await send('Page.captureScreenshot', { format: 'png' })).result.data); }

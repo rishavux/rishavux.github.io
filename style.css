@@ -45,7 +45,7 @@
   --title-rest:  clamp(1.02rem, 0.54vw + 0.86rem, 1.24rem);   /* (Nunito Sans runs smaller than Inter: 7 % larger, so it looks the size it was) */
   --title-gap:   clamp(4px, 1.3vh, 14px);     /* name to the box round the title, at rest (Rishav, 2026-12-25; docked they are close together: --dock-tuck) */
   --box-x:       16px;      /* that box: the room beside its words, and over and under them */
-  --box-y:       clamp(4px, 1.05vh, 10px);
+  --box-y:       0.24em;    /* (as tall for its words as it is docked, 2.1 times their size: Rishav, 2026-12-27, found it a little too tall at rest; it was clamp(4px, 1.05vh, 10px), 2.6 times) */
   --photo-dock:  66px;
   --name-dock:   27px;
   --title-dock:  14px;
@@ -136,13 +136,12 @@ a { color: inherit; text-decoration: none; }
   text-shadow: 0 1px 10px rgb(16 22 63 / 0.25);
   white-space: nowrap;
 }
-/* The title and the place in a box, as Rishav's original site had it (2026-12-25), on the opening screen and docked, where it has drawn in round the words (script.js) */
+/* The title in a box, as Rishav's original site had it (2026-12-25), on the opening screen and docked, where it has drawn in round the words (script.js) */
 .lockup-title { position: relative; margin-top: var(--title-gap); padding: var(--box-y) var(--box-x); }
 .lockup-box {
   position: absolute; inset: 0; z-index: -1; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 9px; will-change: inset, transform;
   background: linear-gradient(100deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.11));
 }
-.lockup.short .lockup-place { pointer-events: none; }   /* (docked on a small phone it has faded away: script.js) */
 .is-docked .lockup { cursor: pointer; }
 /* The pieces that move have layers of their own from the start, so nothing
    has to be painted while they move. Docked, once all is still, the lockup's
@@ -180,26 +179,24 @@ body { background: #0B0F2C; }   /* the next section's colour */
 .scene { position: fixed; left: 0; top: 0; overflow: hidden; transform: translate3d(0, 0, 0); will-change: transform; }   /* (its transform makes it the box its pieces are placed in) */
 .sky { position: fixed; left: 0; will-change: transform; pointer-events: none; }
 /* phones: the day over the night, the dark between them, and the light on the horizon under the rising or setting sun */
-.phone-sky, .field { display: none; }
+.phone-sky { display: none; }
 .field { position: fixed; left: 0; top: 0; width: 100%; height: 100%; height: 100lvh; pointer-events: none; }
+.field canvas { position: absolute; left: 0; top: 0; }
 /* Under the hero's area: its foot, mirrored, softer and fainter the deeper it goes, melting into the next section (mirror() in hero-options.js).
    It moves with the scene; the next section, see-through, scrolls over it. */
 .below { position: fixed; left: 0; width: 100%; height: 200vh; padding-top: 2px; z-index: 1; background: #0B0F2C content-box; will-change: transform; pointer-events: none; }   /* (its colour starts 2px down, under the reflection: where the page is shown scaled, the top edge falls between the screen's points, and the dark showed there as a hairline along the waterline) */
 .below .pool { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; }   /* the reflection (hero-options.js), fading with depth */
 .below .warmth { position: absolute; left: 0; top: 0; width: 100%; height: 40vw; opacity: 0; will-change: opacity; background: linear-gradient(to bottom, rgb(255 134 92 / 0.22), rgb(255 134 92 / 0.16) 40%, rgb(255 134 92 / 0)); }   /* (as warm at the waterline as the land is there, with .warm over it and the glow through the water: measured) */
-.below .veil { position: absolute; left: 0; top: 0; width: 100%; will-change: opacity; }
+.below .veil { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; will-change: opacity; }
 .below canvas { position: absolute; left: 0; top: 0; width: 100%; will-change: opacity; }
-@media (max-width: 640px) {
+@media (max-width: 479px) {   /* (upright phones: one side at a time. From 480 px up, both, as on a desktop: Rishav, 2026-12-29; the same number in hero-sky.js and script.js) */
   .scene { background-image: linear-gradient(#0c1238, #0c1238); }
-  .field { display: block; }
+  .field canvas { display: none; }   /* (a phone's is a plain gradient) */
   .phone-sky { display: block; }
   .phone-sky > * { opacity: 0; will-change: opacity; pointer-events: none; }
   .phone-sky .foot { position: fixed; left: 0; width: 100%; }   /* the opening screen's own colours for the lower sky (PHONE_SKY.rest in hero-sky.js) */
   .phone-sky .dusk { position: fixed; inset: 0 0 auto; height: var(--area); background: #01020a; }
   .phone-sky .glow { position: fixed; background: radial-gradient(closest-side, rgb(255 190 110 / 0.95), rgb(255 140 84 / 0.72) 24%, rgb(226 98 112 / 0.42) 50%, rgb(122 78 150 / 0.16) 76%, rgb(122 78 150 / 0)); }
-  /* the opening screen's change of colour: violet above, rose low down, the same right across
-     (rose, not gold: gold over the navy turned to brown) */
-  .phone-sky .hue { position: fixed; inset: 0 0 auto; height: var(--area); background: linear-gradient(to bottom, rgb(58 48 142 / 0.55), rgb(104 78 176 / 0.7) 30%, rgb(178 108 176 / 0.78) 54%, rgb(232 138 168 / 0.82) 72%, rgb(248 170 166 / 0.85) 84%); }
 }
 /* ── Projects, About and the contact footer ── (Tier 2, 2026-12-25)
    They have no colour of their own: it is the page's (body), so the hero's reflection shows through the top of the first,
@@ -224,6 +221,14 @@ body { background: #0B0F2C; }   /* the next section's colour */
 }
 .contact-email:hover { background-size: 100% 1.5px; }
 .contact-links { display: flex; gap: var(--nav-gap); }
+/* wide screens: the sky is pale down there on the right: a deeper blue rises softly behind the white links, or they can't be read (as on phones: .contact::before) */
+@media (min-width: 480px) {
+  .contact { isolation: isolate; }
+  .contact-links { position: relative; margin-left: auto; --in: min(380px, 27vw); }   /* (auto: on the right on a line of its own too, as at 480 px, where that blue is) */ /* (--in: how far before the first link it starts) */
+  .contact-links::before { content: ''; position: absolute; z-index: -1; inset: -230px calc(-1 * var(--dock-side)) -72px calc(-1 * var(--in)); pointer-events: none;
+    background: linear-gradient(to right, rgb(6 64 196 / 0), rgb(6 64 196 / 0.05) calc(var(--in) * 0.2), rgb(6 64 196 / 0.17) calc(var(--in) * 0.4), rgb(6 64 196 / 0.35) calc(var(--in) * 0.6), rgb(6 64 196 / 0.53) calc(var(--in) * 0.8), rgb(6 64 196 / 0.65) calc(var(--in) * 0.97));
+    -webkit-mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.07) 14%, rgb(0 0 0 / 0.26) 29%, rgb(0 0 0 / 0.55) 44%, rgb(0 0 0 / 0.84) 58%, #000 70%); mask-image: linear-gradient(transparent, rgb(0 0 0 / 0.07) 14%, rgb(0 0 0 / 0.26) 29%, rgb(0 0 0 / 0.55) 44%, rgb(0 0 0 / 0.84) 58%, #000 70%); }
+}
 /* a little deeper at the very top, so the white links read over the day side */
 .nav-shade {
   position: fixed; inset: 0 0 auto; height: calc(var(--nav-rule-top) * 2.6); pointer-events: none;
@@ -238,7 +243,7 @@ body { background: #0B0F2C; }   /* the next section's colour */
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.1), 0 10px 30px rgb(4 10 40 / 0.12);
 }
 .nav-glass.on { opacity: var(--much); visibility: visible; }
-@media (max-width: 640px) { .menu-open .nav-glass { opacity: 1; visibility: visible; } }
+@media (max-width: 479px) { .menu-open .nav-glass { opacity: 1; visibility: visible; } }
 /* the same behind the name on the opening screen (hero-sky.js fades it) */
 .rest-shade { position: fixed; top: 0; height: var(--area); left: 0; width: 100vw; pointer-events: none; will-change: opacity; background: radial-gradient(ellipse max(46vw, 420px) calc(var(--area) * 0.46) at 52% 47%, rgb(22 34 128 / 0.36), rgb(22 34 128 / 0.32) 30%, rgb(22 34 128 / 0.18) 58%, rgb(22 34 128 / 0.05) 84%, rgb(22 34 128 / 0)); }
 
@@ -316,6 +321,7 @@ body { background: #0B0F2C; }   /* the next section's colour */
 }
 @media (prefers-reduced-motion: reduce) { .flyer.diving i, .flyer.diving .trail s { animation: none; } }
 
+/* small screens: the name and its photo smaller (up to 640 px, though from 480 the links stand beside them) */
 @media (max-width: 640px) {
   :root {
     --photo-rest: 128px;
@@ -329,19 +335,26 @@ body { background: #0B0F2C; }   /* the next section's colour */
     --dock-box-x: 6px;
     --dock-box-y: 2px;
   }
+}
+@media (max-width: 479px) {
   .contact { isolation: isolate; flex-direction: column; align-items: flex-start; padding: 40px 0 48px; gap: 12px; }
   /* by day the sky is pale down here: a deeper blue rises behind the white words, or they can't be read (--day: hero-sky.js) */
   .contact::before { content: ''; position: absolute; z-index: -1; inset: -90px calc(-1 * var(--dock-side)) 0; opacity: var(--day, 0); pointer-events: none; background: linear-gradient(rgb(6 64 196 / 0), rgb(6 64 196 / 0.07) 12%, rgb(6 64 196 / 0.24) 27%, rgb(6 64 196 / 0.46) 43%, rgb(6 64 196 / 0.61) 58%, rgb(6 64 196 / 0.68) 76%); }
 }
+@media (max-width: 344px) { :root { --dock-side: 12px; --dock-gap: 8px; --title-dock: 10.5px; --photo-dock: 46px; } }   /* (the smallest phones: the docked title clears the switch) */
 @media (max-height: 460px) { :root { --photo-rest: 160px; } }   /* (a phone on its side: room for the title's box) */
+/* …and a slim nav bar there, 64 px of a screen of 330 to 430 (it was 114): the sky needs the room more (Rishav, 2026-12-29) */
+@media (max-height: 480px) and (min-width: 480px) {
+  :root { --photo-dock: 42px; --name-dock: 19px; --title-dock: 11px; --dock-top: 11px; --dock-gap: 9px; --dock-tuck: 0px; --dock-box-x: 6px; --dock-box-y: 2px; }
+}
 
 /* ── Menu button (phones only) ─────────────────────────────
-   At 640px and under the links fold behind a hamburger at the top
+   Under 480px the links fold behind a hamburger at the top
    right, level with the docked photo. script.js slides it in as
    the desktop nav would. Tapped, the links drop down in a white
    panel under the header, and the bars turn into a cross. */
-.menu-btn, .side-btn, .side-words, .menu-side { display: none; }
-@media (max-width: 640px) {
+.menu-btn, .side-btn, .side-words { display: none; }
+@media (max-width: 479px) {
   .menu-btn {
     display: grid;
     place-content: center;
@@ -371,7 +384,8 @@ body { background: #0B0F2C; }   /* the next section's colour */
   .menu-open .menu-btn span:nth-child(2) { opacity: 0; }
   .menu-open .menu-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
   /* Night or day: the hero's left half or its right (phones only). On the opening screen it stands at the foot of the
-     screen, in the middle, and goes as the scroll starts (script.js); after that a copy of it is in the menu (Rishav, 2026-12-25). */
+     screen, in the middle, slides off as the scroll starts, and comes in again beside the menu button (script.js; Rishav, 2026-12-27: "a little feature for
+     the mobile experience", as the rising and setting look good; for two days it was in the menu). */
   .side-btn {
     display: block; position: fixed; top: 0; left: 0;
     width: 50px; height: 28px; padding: 0;
@@ -397,18 +411,13 @@ body { background: #0B0F2C; }   /* the next section's colour */
     display: grid; grid-template-columns: 1fr 1fr; column-gap: 74px; align-content: center; height: 28px;   /* (even halves, the switch, 50 px, in the gap between them) */
     font: 600 14px/1 var(--font-title); white-space: nowrap;
   }
-  .side-words span, .menu-side > span { padding: 14px 0; pointer-events: auto; cursor: pointer; color: rgb(255 255 255 / 0.46); transition: color 0.45s ease, text-shadow 0.45s ease; -webkit-tap-highlight-color: transparent; }
+  .side-words span { padding: 14px 0; pointer-events: auto; cursor: pointer; color: rgb(255 255 255 / 0.46); transition: color 0.45s ease, text-shadow 0.45s ease; -webkit-tap-highlight-color: transparent; }
   .side-words span:first-child { text-align: right; }
-  .side-words:not(.by-day) span:first-child, .side-words.by-day span:last-child, .menu-side:not(.by-day) > span:first-child, .menu-side.by-day > span:last-child { color: #fff; text-shadow: 0 0 12px rgb(255 255 255 / 0.6), 0 0 3px rgb(255 255 255 / 0.25); }
+  .side-words:not(.by-day) span:first-child, .side-words.by-day span:last-child { color: #fff; text-shadow: 0 0 12px rgb(255 255 255 / 0.6), 0 0 3px rgb(255 255 255 / 0.25); }
   /* (by day the sky is pale down there: a soft blue shade behind the white letters, or they are lost in it) */
   .side-words.by-day span { color: rgb(255 255 255 / 0.6); text-shadow: 0 0 5px rgb(14 66 168 / 0.5), 0 1px 12px rgb(14 66 168 / 0.45); }
   .side-words.by-day span:last-child { color: #fff; text-shadow: 0 0 3px rgb(14 66 168 / 0.6), 0 0 9px rgb(14 66 168 / 0.4), 0 0 16px rgb(255 255 255 / 0.75); }
   .side-words.alone { visibility: hidden; }
-  /* the switch in the menu, under the links, with its two words */
-  .menu-side { display: flex; align-items: center; gap: 12px; align-self: stretch; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgb(255 255 255 / 0.16); font: 600 14px/1 var(--font-title); white-space: nowrap; }
-  .menu-side.by-day > span:first-child { color: rgb(255 255 255 / 0.6); }
-  .menu-side .side-btn { position: relative; will-change: auto; }
-  @media (max-height: 360px) { .site-nav a { padding-block: 5px !important; } .menu-side { margin-top: 4px; padding-top: 2px; } }   /* (a small phone on its side: the switch stays on the screen) */
   .menu-btn:focus-visible { outline: 2px solid var(--flag-blue); outline-offset: 2px; }
 
   .site-nav {

@@ -6,6 +6,9 @@
 .stage > *, .pieces > *, .stack > * { position: absolute; max-width: none; will-change: transform, opacity; }
 .pieces.both { isolation: isolate; }
 .pieces.both > img { mix-blend-mode: plus-lighter; }
+/* the same between a phone's two sides, as one melts into the other, and between their reflections, over black: there how much of each shows is also how lit it is */
+.stage.melting > .pieces, .pool.melting > canvas { mix-blend-mode: plus-lighter; }
+.pool.melting { background: #000; }
 /* The fog rolls in and the landmarks emerge from the bottom up, each through a soft edge: .edge is two and a half times
    the piece, with a still soft-edged mask; hero-options.js moves .edge one way and the picture the other, so the picture stays
    in place while the edge sweeps across it (only movement: the browser never has to redraw them) */
@@ -37,10 +40,10 @@
 .sun .glow { width: var(--d); height: var(--d); background: radial-gradient(circle, #ffffff 0%, #fffef4 34%, #fff2b8 62%, #ffd769 88%, #ffc648 100%); box-shadow: 0 0 calc(var(--u) * 1) rgb(255 249 218), 0 0 calc(var(--u) * 2.8) rgb(255 226 150 / 0.95), 0 0 calc(var(--u) * 5) rgb(255 236 200 / 0.34); }
 /* phones: the sun low and red, over itself; the warm light it throws over the land as it comes or goes; the stars out from the start */
 .sun .low { width: var(--d); height: var(--d); background: radial-gradient(circle, #ffe2a8 0%, #ffb061 60%, #ff8a4c 100%); box-shadow: 0 0 calc(var(--u) * 2) rgb(255 150 80 / 0.9), 0 0 calc(var(--u) * 6) rgb(255 120 70 / 0.55); opacity: 0; }
-.warm { position: fixed; left: 0; bottom: 0; width: 100%; pointer-events: none; will-change: opacity; background: linear-gradient(to bottom, rgb(255 140 80 / 0), rgb(255 146 88 / 0.2) 38%, rgb(255 128 96 / 0.16)); }
+.warm { position: fixed; left: 0; width: 100%; pointer-events: none; will-change: opacity; background: linear-gradient(to bottom, rgb(255 140 80 / 0), rgb(255 146 88 / 0.2) 95%); }   /* (down to the hero's foot: any further, and its end showed as an edge across Projects) */
 /* the sky over the hero's two ends, where it is narrower than the screen */
 .end { position: fixed; pointer-events: none; will-change: transform; }
-@media (max-width: 640px) { .stars { animation: stars-in 1.4s ease-out; } }
+.sky-ready .stars, .sky-ready .orb { animation: stars-in 1.4s ease-out; }   /* (as they first show) */
 @keyframes stars-in { from { opacity: 0; } }
 /* The plane, hovering between the two ranges (hero-options.js places it and flies it in): it rises and sinks, and tilts a little, each in its own time.
    Both start from rest, and both only move it, so the browser never redraws it */
@@ -124,7 +127,7 @@
 .life .fog-drift img.later { animation-delay: 14s; }   /* (waits its turn: started half way through, it showed over the city before the mask that keeps it behind was on, then snapped back) */
 .life .fog-drift img { -webkit-mask-image: linear-gradient(to left, transparent, #000 14%); mask-image: linear-gradient(to left, transparent, #000 14%); }   /* (its right edge soft, so moving left leaves no line; the mask moves with it, nothing redrawn) */
 .life .fog-drift.drifting img { animation-play-state: running; }
-@media (max-width: 640px) { .life .fog-drift img { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }   /* (a phone shows its left end too) */
+@media (max-width: 479px) { .life .fog-drift img { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }   /* (a phone shows its left end too) */
 /* rolling in from the ocean side (the left), thickening and swelling a little, then thinning away as it goes on */
 @keyframes fog-roll { 0% { transform: translateX(-9%) scaleY(0.94); opacity: 0; } 30% { opacity: 0.62; } 55% { transform: translateX(0.5%) scaleY(1.04); opacity: 0.55; } 100% { transform: translateX(10%) scaleY(1); opacity: 0; } }
 

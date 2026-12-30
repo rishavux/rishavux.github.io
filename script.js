@@ -40,12 +40,15 @@ const SETTINGS = {
   early: 2000,       // ms: from when the page can be scrolled on, the hero still forming (never before the name has docked); 3800, only once it is whole
   unform: 2500,      // ms, and back
   turn: 4200,        // ms, night → day or back, on phones: the moon sets, it goes dark, the sun rises
-  hue: 1800,         // ms, the same on the opening screen, where only the sky's colour changes
+  turnRest: 1800,    // ms, the same on the opening screen, where only the sky turns (Rishav, 2026-12-29: "should be quicker. once scrolled, the time is fine"; it was 4200 there too)
   give: 36,          // px: how far the page gives, at most, when it is scrolled while the hero is still arriving, before it springs back (0: not at all)
   snap: 9,           // section by section, once docked: how quickly the page goes on to the next (higher: quicker); 0, it scrolls freely
   hold: 150,         // px: how far one has to scroll before a section lets go (a finger, 0.7 of it)
   lift: 72,          // px: how far it gives meanwhile, at most
-  planeGap: 2.1,     // the space between the title and the plane at rest, in photo-to-name gaps (1: the same, as the round arrow has)
+  stays: 1,          // how much of the hero's reflection stays at the top of Projects, once the page is there (Rishav, 2026-12-27: "right now it just disappears in the fold"; 0: none, as before)
+  planeGapWide: 3.2, // the same on wide screens (Rishav, 2026-12-26: "more distance between the title box and the airplane in the desktop view"; it was 2.1)
+planeGap: 2.1,     // on phones, the same, at the least (1: the same as between the photo and the name, as the round arrow has)…
+  planeDrop: 0.45,   // …but as a rule this much of the room between the title and the night/day switch is over the plane, the rest under it (Rishav, 2026-12-27, asked for more space there several times; it was 51 px of 296 on a 375 x 812 phone)
   switchUp: 32,      // px, phones: how far the night/day switch sits from the foot of the opening screen
   raise: 0.08,       // then the whole group sits this much higher (share of the screen's height)
 };
@@ -64,12 +67,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const lockup = document.getElementById('lockup');
   const photo = lockup.querySelector('.lockup-photo');
   const name = lockup.querySelector('.lockup-name');
-  const title = lockup.querySelector('.lockup-title'), place = title.querySelector('.lockup-place'), box = title.querySelector('.lockup-box');
+  const title = lockup.querySelector('.lockup-title'), box = title.querySelector('.lockup-box');
   const button = document.getElementById('scroll-btn');
   const nav = document.getElementById('site-nav');
-  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), words = document.getElementById('side-words'), menuSide = document.getElementById('menu-side'), glass = document.getElementById('nav-glass');
+  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), words = document.getElementById('side-words'), glass = document.getElementById('nav-glass');
   const scene = document.getElementById('scene'), below = scene.querySelector('.below'), next = document.getElementById('next'), foot = document.getElementById('contact');
-  const phone = matchMedia('(max-width: 640px)');     // phones only: the menu button, the switch, one side at a time
+  const phone = matchMedia('(max-width: 479px)');     // upright phones only (hero-sky.js, place()): the menu button, the switch, one side at a time
 
   // The menu (phones only): the button opens and closes the
   // links; a link, Escape or a tap elsewhere closes them.
@@ -80,7 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (menuBtn.getAttribute('aria-expanded') !== String(open)) { menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Menu'); }
     inert(nav, phone.matches ? !open : !document.body.classList.contains('is-docked'));
   }
-  menuBtn.addEventListener('click', () => { clearTimeout(closing); setMenu(!document.body.classList.contains('menu-open')); });
+  menuBtn.addEventListener('click', () => { setMenu(!document.body.classList.contains('menu-open')); });
   nav.addEventListener('click', (e) => {
     const link = e.target.closest('a'); if (!link) return;
     if (phone.matches) setMenu(false);
@@ -95,14 +98,13 @@ document.addEventListener('DOMContentLoaded', () => {
   const sky = window.heroSky({ ease });   // the background: the hero's sky (hero-sky.js)
   const flyer = SETTINGS.plane ? window.openingPlane({ ease }) : null;   // the plane that is the arrow (plane.js)
   if (flyer) { document.body.classList.add('plane-arrow'); flyer.failed(() => document.body.classList.remove('plane-arrow')); }   // (its picture didn't come: the round arrow)
-  let hero = null;   // set once hero-options.js has loaded its pictures
-  // The switch is there twice (phones): on the opening screen, and, once that has gone, in the menu (Rishav, 2026-12-25). One design: the menu's is a copy.
-  const menuSwitch = sideBtn.cloneNode(true); menuSwitch.removeAttribute('id'); menuSide.lastElementChild.before(menuSwitch);
+  let hero = null, heavens = null;   // hero-options.js: the hero, once its pictures are there; the stars, the moon and the sun, out well before that
   const labelSide = () => {
-    for (const el of [sideBtn, menuSwitch]) { el.setAttribute('aria-pressed', String(sky.side() === 1)); el.setAttribute('aria-label', sky.side() ? 'Show Kathmandu by night' : 'Show the Bay by day'); }
-    for (const el of [words, menuSide]) el.classList.toggle('by-day', sky.side() === 1);
+    sideBtn.setAttribute('aria-pressed', String(sky.side() === 1)); sideBtn.setAttribute('aria-label', sky.side() ? 'Show Kathmandu by night' : 'Show the Bay by day');
+    words.classList.toggle('by-day', sky.side() === 1);
   };
-  let sinks = 0;   // (how far on the page is when the hero's foot, and the sky's ground behind it, have gone under the nav bar)
+  const SLOWS = 0.2;   // (from when on, in screens scrolled)
+  let sinks = 0, lags = 0;   // (sinks: how far on the page is when the hero's foot, and the sky's ground behind it, have gone under the nav bar; lags: how much less than the page the scene moves on the way to Projects, px)
   function measure() {
     if (forming) flyer?.set('hero');
     const air = flight && !forming && { way: flight.way, at: flight.at() };   // (a new size while it moves: on from the same moment, along the new way)
@@ -111,7 +113,7 @@ document.addEventListener('DOMContentLoaded', () => {
     sky.layout();
     const S = sky.place(), room = Math.min(innerHeight, S.h + sky.drop());   // (room: how much of the screen is sky at rest: all of it, but on a tall tablet)
     // (`.below`, under the hero's foot: the hero's reflection, fading into the next section's colour. It starts lower with the hero, by drop())
-    scene.style.width = `${S.view}px`; scene.style.height = `${Math.max(S.h + Math.max(S.height * 0.8, sky.drop() + S.height * 0.3), S.phone ? innerHeight * 1.62 : 0)}px`;   // (phones: as far down as .below still has colour, hero-sky.js)
+    scene.style.width = `${S.view}px`; scene.style.height = `${Math.max(S.h + Math.max(S.height * sky.DEPTH, sky.drop() + S.height * 0.3), S.phone ? innerHeight * 1.62 : 0)}px`;   // (phones: as far down as .below still has colour, hero-sky.js)
     scene.querySelector('.below').style.top = `${S.h - S.lap}px`;
     scene.style.setProperty('--area', `${room}px`);   // (what is laid over the whole sky is this tall)
     // every section fills the screen (Rishav, 2026-12-25): the hero, with its reflection under it, then the next ones
@@ -121,6 +123,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const css = getComputedStyle(document.documentElement);
     const px = (v) => parseFloat(css.getPropertyValue(v));
     sinks = Math.min(Math.max(S.h, room), innerHeight) - 2 * px('--dock-top') - px('--photo-dock');   // (room: on an upright tablet the sky's ground ends lower than the hero does)
+    // (Projects opens on the reflection from this deep on, where there is still something of it to see: where the hero ends higher up the screen, as on phones, only its last faint end was left)
+    const DEEP = 0.12, bar = 2 * px('--dock-top') + px('--photo-dock');
+    lags = Math.max(0, Math.min(innerHeight * (1 - SLOWS) * 0.4, innerHeight + bar - S.h - DEEP * S.height));   // (0.4: at its slowest, still going up at 0.4 of the page's pace)
 
     // At rest, the photo, name, title and arrow together sit in the
     // middle of the screen: as much space above the photo as below
@@ -129,7 +134,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const gapPN = name.getBoundingClientRect().top - photo.getBoundingClientRect().bottom;
     // The arrow stands under the title as far as the name under the photo; the plane further down (Rishav), as far as there is room for it and its nod
     const spare = room - 32 - lockup.offsetHeight - gapPN - button.offsetHeight - (flyer ? flyer.nod(button.offsetWidth) : 0);
-    const under = gapPN + (flyer ? Math.max(0, Math.min(spare, gapPN * (SETTINGS.planeGap - 1))) : 0);
+    let under = gapPN + (flyer ? Math.max(0, Math.min(spare, gapPN * ((phone.matches ? SETTINGS.planeGap : SETTINGS.planeGapWide) - 1))) : 0);
     if (SETTINGS.centre) {
       const groupH = lockup.offsetHeight + under + button.offsetHeight;
       const centred = Math.max(16, (room - groupH) / 2);
@@ -173,10 +178,8 @@ document.addEventListener('DOMContentLoaded', () => {
       dockHub: { x: (dockP.x + dockN.x) / 2, y: (dockP.y + dockN.y) / 2 },
       restGap: N.top - P.bottom, room: 0,
       under: [T.top - N.bottom, boxY - tuck - padY * titleScale], inset: padX * titleScale - boxX,   // (the title under the name, at rest and docked; how far its left side stands out past the box's)
-      draws: [padY - boxY / titleScale, padX - boxX / titleScale], half: place.offsetWidth,   // (how far the box draws in, docked)
-      whole: !phone.matches || dockP.x + dockPhoto / 2 + gap + text.width * titleScale + 2 * boxX + 8 <= menuBtn.offsetLeft + 11,   // (the docked title clears the menu button's bars, all of it)
+      draws: [padY - boxY / titleScale, padX - boxX / titleScale],   // (how far the box draws in, docked)
     };
-    lockup.classList.toggle('short', !m.whole);
     // The photo swings up round the name while both rise, so in some window shapes it went past its docked height, nearly to the
     // screen's edge (Rishav). How much lower the pair has to go on the way for it never to be nearer the edge than where it lands:
     const least = Math.min(P.top, dockP.y - dockPhoto / 2);
@@ -190,10 +193,17 @@ document.addEventListener('DOMContentLoaded', () => {
     // Phones: on the opening screen the switch stands at the foot of the screen, in the middle (Rishav). In a window too low
     // for it to fit under the arrow there, at the right margin instead.
     const sideTop = innerHeight - SETTINGS.switchUp - sideH, fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
+    if (flyer && phone.matches && fits) {   // (the plane further down, in the room there is; the photo, the name and the title stay where they are)
+      under = Math.max(under, SETTINGS.planeDrop * (sideTop - T.bottom - button.offsetHeight));
+      button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
+    }
     m.side = { x: fits ? (S.view - sideBtn.offsetWidth) / 2 - sideBtn.offsetLeft : S.view - px('--dock-side') - sideBtn.offsetWidth - sideBtn.offsetLeft, y: sideTop - sideBtn.offsetTop };
+    // …and docked, beside the menu button, level with the photo's centre, 16 px from its bars
+    m.beside = { x: menuBtn.offsetLeft + 11 - 16 - sideBtn.offsetWidth - sideBtn.offsetLeft, y: dockP.y - sideH / 2 - sideBtn.offsetTop };
     m.words = { x: (S.view - words.offsetWidth) / 2, y: sideTop + (sideH - words.offsetHeight) / 2 }; words.classList.toggle('alone', !fits);   // (its two words, either side; at the margin there is no room for them)
     const behind = (x, y, w, h) => [x - 4, y - 3, x + w + 4, y + h + 3].map(Math.round);
-    hero?.layout(phone.matches ? [behind(T.left + padX, T.top + padY, text.width, text.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])] : []);
+    heavens?.layout(!phone.matches ? [behind(N.left, N.top, N.width, N.height), behind(T.left, T.top, T.width, T.height)] : [behind(T.left, T.top, T.width, T.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])]);
+    hero?.layout();
     if (flyer) { flyer.light(dark()); flyer.layout({ x: restN.x, y: T.bottom + under + button.offsetHeight / 2, long: button.offsetWidth }, hero?.hover()); }
     if (air) fly(air.way, air.at);
     render(progress());
@@ -235,7 +245,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // that sky's colours along, a little see-through, what passes under it diffused (Rishav, 2026-12-24). On a phone it is there behind the open menu too.
   let glassy = '', inked = '';
   function tint() {
-    const at = hero ? hero.orb() : { top: sky.place().nav + 60, size: 40 }, room = at.top - sky.place().nav, past = scrollY - END();   // (room: how far under the bar the moon or the sun hangs; past: how far they have come up)
+    const at = heavens ? heavens.orb() : { top: sky.place().nav + 60, size: 40 }, room = at.top - sky.place().nav, past = scrollY - END();   // (room: how far under the bar the moon or the sun hangs; past: how far they have come up)
     const from = Math.max(0, room - 1.15 * at.size), much = ease(from, Math.max(from + 0.6 * at.size, room - 0.15 * at.size), past).toFixed(3);   // (it comes with their glow, never before the page moves, and is whole as they touch the bar: any later, and the sun's glow washed the links out)
     if (much !== glassy) { glassy = much; glass.style.setProperty('--much', much); glass.classList.toggle('on', much > 0); }
     const { paint, solid } = sky.glass();
@@ -249,9 +259,10 @@ document.addEventListener('DOMContentLoaded', () => {
   let give = 0, speed = 0, pull = 0, finger = false, giving = false, pushed = 0;   // (pull: how hard it is being scrolled, running out by itself, unless a finger holds it)
   // the hero's area, the sections under it and the footer, for how far the page has scrolled and how much it gives
   function stand() {
-    const sceneAt = `translate3d(0, ${-Math.max(0, scrollY - END()) - give}px, 0)`;
-    if (scene.style.transform !== sceneAt) scene.style.transform = sceneAt;
-    const sunk = String(+(1 - ease(sinks, innerHeight, scrollY - END())).toFixed(3));   // (what is under the hero's foot, its reflection, goes as its waterline passes under the nav bar: any sooner and a line would show there. Every section then stands on the same plain ground)
+    // (the hero, the sky and the reflection are one piece, which goes up a little slower than the page, so more of the reflection is still there under the nav bar)
+    const past = Math.max(0, scrollY - END()), gone = ease(sinks, innerHeight, past), sceneAt = `translate3d(0, ${(SETTINGS.stays * lags * ease(SLOWS * innerHeight, innerHeight, past) - past - give).toFixed(2)}px, 0)`;
+    if (scene.style.transform !== sceneAt) { scene.style.transform = sceneAt; sky.lifted(SETTINGS.stays * lags * ease(SLOWS * innerHeight, innerHeight, past) - past - give); }
+    const sunk = String(+(1 - (1 - SETTINGS.stays) * gone).toFixed(3));   // (what is under the hero's foot, its reflection, goes on into the top of Projects, its waterline under the nav bar. Anything it loses, it loses as that passes under there: any sooner and a line would show)
     if (below.style.opacity !== sunk) below.style.opacity = sunk;
     const by = give ? `0 ${-give}px` : '';
     for (const el of [next, foot]) if (el.style.translate !== by) el.style.translate = by;
@@ -279,7 +290,7 @@ document.addEventListener('DOMContentLoaded', () => {
     stand();
     sky.render(q);
     if (flyer) { const there = flyer.at() === 'hero' || (flyer.at() === 'flying' && arriving && flight?.at() >= flyer.FLY.in); flyer.light(dark()); hero?.aloft(there); if (hero) flyer.gone(there); }   // (the hero's own plane takes over as this one gets there)
-    hero?.render(q);
+    heavens?.render(q); hero?.render(q);
     tint();
     const p = dockOf(q);
     if (!flight) for (const [el, transform, opacity, inset] of places(p)) {   // (in flight, the browser has them)
@@ -290,7 +301,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // The nav bar (or, on phones, the menu button) can only be reached once docked.
     const other = phone.matches ? nav : menuBtn;
     if (other.style.transform) other.style.transform = other.style.opacity = '';
-    inert(menuBtn, p < 1); inert(words, p > 0); inert(sideBtn, p > 0);
+    inert(menuBtn, p < 1); inert(words, p > 0); inert(sideBtn, p > 0 && p < 1);
     document.body.classList.toggle('is-docked', p >= 1);
     if (p < 1 || !phone.matches) setMenu(false); else inert(nav, !document.body.classList.contains('menu-open'));
     button.style.pointerEvents = p > 0 ? 'none' : 'auto';
@@ -312,13 +323,11 @@ document.addEventListener('DOMContentLoaded', () => {
       [photo, to(m.P, px - r, py - r, ps)],
       [name, to(m.N, nx - nw, ny - nh, ns)],
       [title, to(m.T, tx, ny + nh + lerp(m.under[0], m.under[1], size), ts)],
-      [box, 'none', 1, `${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size + (m.whole ? 0 : m.half * ease(0.45, 0.95, p))).toFixed(2)}px ${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size).toFixed(2)}px`],
+      [box, 'none', 1, `${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size).toFixed(2)}px`],
       [phone.matches ? menuBtn : nav, `translate(${(slideBy * (1 - arrive)).toFixed(3)}px, ${-navH / 2}px)`, Math.max(READY, arrive)],
-      // the switch (phones): slides down off the foot of the screen as the scroll starts; from then on it is in the menu
-      [sideBtn, `translate(${m.side.x.toFixed(3)}px, ${(m.side.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)`, p < 0.26 ? 1 : READY],
+      // the switch (phones): slides down off the foot of the screen as the scroll starts, and comes in beside the menu button, with it
+      [sideBtn, p < 0.4 ? `translate(${m.side.x.toFixed(3)}px, ${(m.side.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)` : `translate(${(m.beside.x + slideBy * (1 - arrive)).toFixed(3)}px, ${m.beside.y.toFixed(3)}px)`, p < 0.26 ? 1 : p < 0.4 ? READY : Math.max(READY, arrive)],
       [words, `translate(${m.words.x.toFixed(3)}px, ${(m.words.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)`, p < 0.26 ? 1 : READY],
-      // the title's second half, where there is no room for it beside the switch once docked (small phones): it fades as it comes there
-      [place, 'none', m.whole ? 1 : 1 - ease(0.3, 0.65, p)],
       [button, button.style.transform, 1 - ease(0, 0.04, p)],
     ];
   }
@@ -517,41 +526,33 @@ document.addEventListener('DOMContentLoaded', () => {
     if (document.body.classList.contains('is-docked')) home();
   });
 
-  // Night or day (phones): the moon sets, all goes dark, the sun rises over the Bay; and the same way back (hero-sky.js, light()).
-  // On the opening screen there is only sky, so only its colour changes, through the dawn's.
+  // Night or day (phones): the moon sets, Kathmandu gives way to the Bay in the half light, the sun rises; and the same way back (hero-sky.js, light()).
+  // On the opening screen too (Rishav, 2026-12-27), where only the sky turns, without a moon or a sun (Rishav, 2026-12-29); the hero, still to come, is the new side's from the start.
   // Tapped again half way, it turns back from where it is. While the hero arrives or leaves, the switch does nothing.
-  let turning = false, plain = false;
+  let turning = false, opened = false;
   function turnTo() {
     if (turning) return;
-    plain = !docked && scrollY < 2; sky.plain(plain);
-    if (reduceMotion || (!hero && !plain)) { sky.turn(sky.side()); render(progress()); return; }
+    opened = !docked && scrollY < 2; sky.opened(opened);
+    if (reduceMotion || (!hero && !opened)) { sky.turn(sky.side()); render(progress()); return; }
     turning = true;
     let last = performance.now();
     requestAnimationFrame(function step(now) {
       const dt = Math.min(50, now - last); last = now;
-      const from = sky.turn(), to = sky.side(), next = from + Math.sign(to - from) * dt / (plain ? SETTINGS.hue : SETTINGS.turn);
+      const from = sky.turn(), to = sky.side(), next = from + Math.sign(to - from) * dt / (opened ? SETTINGS.turnRest : SETTINGS.turn / (playing ? 2.5 : 1));   // (scrolled on half way, it is done by the time the name has docked)
       const far = to > from ? Math.min(to, next) : Math.max(to, next);
-      // (in the dark, it waits for the other side's pictures, should they still be on their way)
-      if (plain || (from < sky.SWAP) === (far < sky.SWAP) || hero.has(to)) sky.turn(far);
+      // (it waits for the other side's pictures, should they still be on their way, before that side starts to show)
+      if (opened || !sky.meets(far, to) || hero.has(to)) sky.turn(far);
       if (!playing) render(progress());   // (while it plays, play() draws every frame)
       if (sky.turn() !== sky.side()) requestAnimationFrame(step); else turning = false;
     });
   }
   const choose = (side) => {
-    if (playing || side === sky.side()) return;
+    if (playing || side === sky.side() || (turning && opened && scrollY > 2)) return;
     if (forming) { if (!forming.then) { forming.rate = 4; forming.then = () => choose(side); } return; }   // (the hero not whole yet: that first, quickly)
     sky.side(side); labelSide(); turnTo();
   };
   sideBtn.addEventListener('click', () => choose(1 - sky.side()));
   words.addEventListener('click', (e) => { const word = e.target.closest('span'); if (word) choose(Number(word.dataset.side)); });
-  // In the menu: once its knob has slid across, the menu closes, as it hangs over the moon and the sun that are changing places
-  let closing = 0;
-  menuSide.addEventListener('click', (e) => {
-    const word = e.target.closest('[data-side]'), was = sky.side(), side = word ? Number(word.dataset.side) : e.target.closest('.side-btn') ? 1 - was : was;
-    if (side === was) return;
-    choose(side); clearTimeout(closing);
-    closing = setTimeout(() => { if (nav.contains(document.activeElement)) menuBtn.focus({ preventScroll: true }); setMenu(false); }, 620);
-  });
 
   // Hand scrolling is held on the opening screen, and down plays the move instead; once the hero is in, the page scrolls as any page does, the hero its top.
   const byHand = () => docked && !playing;
@@ -641,13 +642,15 @@ document.addEventListener('DOMContentLoaded', () => {
     const without = () => { loading = false; if (queued) play(true); };   // a picture or the script failed: the page works without the hero
     js.onerror = without;
     js.onload = async () => {
-      const ready = await window.heroOptions({ ease, sky }).catch(() => null);
+      // the stars, the moon and the sun are out as soon as they can be, long before the hero's pictures are there
+      const out = (h) => { if (playing) { setTimeout(out, 100, h); return; } heavens = h; measure(); document.body.classList.add('sky-ready'); };
+      const ready = await window.heroOptions({ ease, sky, out }).catch(() => null);
       if (!ready) { without(); return; }
       if (!loading) {   // late (a slow connection): the move has played without it, so once that is over it simply fades in
         (function look() {
           if (playing) { setTimeout(look, 100); return; }
           hero = ready; measure(); document.body.classList.add('hero-ready');
-          for (const el of scene.querySelectorAll(':scope > :not(.sky, .phone-sky, .nav-shade, .rest-shade, .below)')) el.animate([{ opacity: 0 }, {}], { duration: 1400, easing: 'ease-out' });
+          for (const el of scene.querySelectorAll(':scope > :not(.sky, .phone-sky, .nav-shade, .rest-shade, .below, .stars, .orb)')) el.animate([{ opacity: 0 }, {}], { duration: 1400, easing: 'ease-out' });
         })();
         return;
       }
