@@ -1,10 +1,13 @@
 // Renders the migration hero (terrain.html) into see-through picture layers for the portfolio.
 // Usage: node render-hero-layers.mjs <hero url> <out folder> [pixel ratio]   (2 into images/hero, 1 into images/hero/small for phones)
 //        node render-hero-layers.mjs <hero url> images/hero <1|2|3> land   (the finished hero without its sky, sun, moon and stars: land-1080, -2160, -3240.webp)
+//        (with SIDE=night or SIDE=day, below, and 3: land-large.webp, that side at three times the size, for upright tablets)
 //        node render-hero-layers.mjs <hero url> images/hero 1 ambient   (ambient.json: the pieces the page draws and moves itself, as SVG, placed like the
 //        layers; the finished hero is drawn without them. The pyre (glow, smoke, platform, flames, wood, sparks), the Bay Bridge's
 //        lanes and the ferry.) Since 2026-12-21 the layers and land are rendered with the ferry left out, which
 //        the page sails itself: give them <hero url>?ferry.hidden=1; the ambient export needs the plain url.
+//        node render-hero-layers.mjs <hero url>?ferry.hidden=1 images/hero 3 bridge   (bridge.webp: the Bay Bridge's near tower, road and cables, for the ferry to pass behind:
+//        FERRY_BOX and BRIDGE in hero-options.js. The second tower is left out: the ferry passes in front of it)
 //        node render-hero-layers.mjs <hero url>?ferry.hidden=1 <out folder> <2|1> context   (run after the layers, into the same folder: the
 //        landmarks again, made in context. Rishav 2026-12-21: the lights, shadows, reflections and the middle's haze settled late and
 //        awkwardly, at the very end, when the finished hero came in. Each layer is rendered alone, with the others hidden, so the water
@@ -411,18 +414,29 @@ try {
     console.log('stack vs finished hero, over the sky', check.text);
     for (const n of [...below, 'light', ...marks]) total += readFileSync(join(out, `${n}.webp`)).length;
     writeFileSync(join(out, 'boxes.json'), JSON.stringify(prev, null, 1));
+  } else if (want === 'bridge') {
+    const x = 1080 * 0.5, y = 382.8, w = 1080 * 0.32, h = 105.6, clear = 1080 * 0.659;   // (the ferry's box, hero-options.js; clear: left of this nothing hides the ferry)
+    await run(`parts.forEach(([el, l]) => { const on = el.id === 'bay-bridge'; el.style.display = on || !['sky', 'heavens', 'none'].includes(l) ? '' : 'none'; el.style.opacity = on ? '' : 0; }); ${settle}`);
+    const png = (await send('Page.captureScreenshot', { format: 'png', clip: { x, y, width: w, height: h, scale: 1 } })).result.data;
+    const cut = await run(`(async () => { const i = await createImageBitmap(await (await fetch('data:image/png;base64,${png}')).blob()), c = new OffscreenCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0);
+      x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, i.width, i.height); x.clearRect(0, 0, ${Math.round((clear - x) * +dpr)}, i.height);
+      const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 32768) s += String.fromCharCode(...u.subarray(k, k + 32768)); return btoa(s); })()`);
+    const buf = Buffer.from(cut, 'base64'); writeFileSync(join(out, 'bridge.webp'), buf); total += buf.length;
   } else if (want === 'land') {
     // (and without the pieces the page draws and moves itself: see ambient)
     await run(`parts.forEach(([el, l]) => { el.style.opacity = wasSeen.get(el) ?? ''; el.style.display = ['sky', 'heavens', 'none'].includes(l) || el.id === 'pyre-layer' ? 'none' : ''; }); ${settle}`);
     if (+dpr > 2) {
       // at 3 times the size, in bands, joined afterwards: since the hero is taller, Chrome ran out of room for it whole, and left the river, the bay and more out without a word (2026-12-25)
       const BANDS = 4, high = H / BANDS, got = [];
+      // (one side alone, for upright tablets: cut to the very box its land.webp has, so either can stand in the other's place: run it after that one)
+      const was = SIDE && JSON.parse(readFileSync(join(out, 'boxes.json'), 'utf8')).land, part = (was ? was.match(/[\d.]+(?=%)/g).map((v, k) => Math.round(v / 100 * (k % 2 ? H : 1080))) : [0, 0, 1080, H]).map((v) => v * dpr);
       await send('Emulation.setDeviceMetricsOverride', { width: 1080, height: high, deviceScaleFactor: +dpr, mobile: false });
       for (let k = 0; k < BANDS; k++) { await run(`{ const s = document.getElementById('hero').style; s.setProperty('height', '${H}px', 'important'); s.setProperty('top', '${-k * high}px', 'important'); } ${settle}`); await sleep(600); got.push((await send('Page.captureScreenshot', { format: 'png' })).result.data); }
       const whole = await run(`(async () => { const c = new OffscreenCanvas(${1080 * dpr}, ${H * dpr}), x = c.getContext('2d'); let k = 0;
         for (const b64 of ${JSON.stringify(got)}) x.drawImage(await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), 0, ${high * dpr} * k++);
-        const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); })()`);
-      const buf = Buffer.from(whole, 'base64'); writeFileSync(join(out, `land-${1080 * dpr}.webp`), buf); total += buf.length; boxes.push(['land', 'left:0%;top:0%;width:100%;height:100%']);
+        const [bx, by, bw, bh] = ${JSON.stringify(part)}, o = new OffscreenCanvas(bw, bh); o.getContext('2d').drawImage(c, -bx, -by);
+        const u = new Uint8Array(await (await o.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); })()`);
+      const buf = Buffer.from(whole, 'base64'); writeFileSync(join(out, SIDE ? 'land-large.webp' : `land-${1080 * dpr}.webp`), buf); total += buf.length; boxes.push(['land', was || 'left:0%;top:0%;width:100%;height:100%']);
     } else await snap(SIDE ? 'land' : `land-${1080 * dpr}`, 90, 0, Boolean(SIDE));
     { const f = join(out, 'boxes.json'); writeFileSync(f, JSON.stringify({ ...JSON.parse(readFileSync(f, 'utf8')), land: boxes[0][1] }, null, 1)); }
   } else for (const name of ours(['water', 'haze', 'night', 'bay', 'peaks', ...ranges.filter((n) => !n.startsWith('hills')), 'swayambhu', 'hills1', 'hills2', 'hills3'])) {

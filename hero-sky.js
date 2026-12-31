@@ -13,6 +13,11 @@
 
    script.js calls layout() on resize and render(q) on every frame.
 ═══════════════════════════════════════════════════════════ */
+// One side at a time, all night or all day, with the switch: upright phones, and upright tablets too (Rishav, 2026-12-30: "I want the mobile view to be optimized for tablet view";
+// they had both sides since 2026-12-29). `phone` and S.phone below and in the other scripts mean this. MENU: where the nav links are behind the menu button; tablets have room for them.
+// The same two queries are in style.css and hero-options.css
+window.ONE_SIDE = matchMedia('(max-width: 479px), (max-width: 1100px) and (orientation: portrait)');
+window.MENU = matchMedia('(max-width: 479px), (max-width: 640px) and (orientation: portrait)');
 window.heroSky = ({ ease }) => {
   const LOW = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#10163F'], [0.3, '#2A2E68'], [0.37, '#675789'], [0.44, '#B07A8E'], [0.5, '#E09C88'], [0.56, '#F2C89A'], [0.62, '#EEDFC0'], [0.69, '#BFDFF6'], [0.78, '#7ABAF6'], [0.89, '#3A8CEE'], [1, '#1562DC']];   // at the horizon
   const HIGH = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#0F153D'], [0.3, '#232A64'], [0.37, '#3F4488'], [0.44, '#6066AC'], [0.5, '#828AC8'], [0.56, '#97A9E1'], [0.62, '#97B8EE'], [0.69, '#87BBF5'], [0.78, '#64A5F0'], [0.89, '#3382E9'], [1, '#1158D3']];   // overhead
@@ -60,7 +65,10 @@ window.heroSky = ({ ease }) => {
   // The moon sets behind the Himalaya and the sun rises from behind Yosemite, a glow on the horizon before it. Between the two, over MEET, Kathmandu melts into the
   // Bay in the half light: the night's lamps still burning as the Bay comes up out of the dusk. (It was all but black there, one put out before the other was
   // lit, a hole in the middle: Rishav, 2026-12-27, wanted it smoother, "especially at the middle point".) LAND: how lit each side is where it goes or comes.
-  const SHOWN = 490 / 1080;    // how much of the hero's width a phone shows: Kathmandu from the left edge, the Bay from the right
+  // the hero's two sides stand this much smaller than when the numbers here were set, each from its own outer bottom corner (2026-12-30, Rishav: "a small overall
+  // reduction"; SIDES.scale in ../migration-hero/sides.js, 1.01 of 1.06). Phones and tablets show that much less of its width, so on them everything is as large as it was
+  const FIT = 1.01 / 1.06;
+  const SHOWN = 490 / 1080 * FIT;    // how much of the hero's width a phone shows: Kathmandu from the left edge, the Bay from the right
   const PHONE_AREA = 0.82;     // the hero's share of a phone's height; the next section shows below it…
   const PHONE_SKY_LEAST = [170, 0.46], PHONE_MOST = 0.92;   // …more of it (up to PHONE_MOST) where the open sky between the nav bar and the summits would be less than this: at least 170 px, or this share of the width (Rishav, 2026-12-22: the moon sat too close to the mountains at certain sizes)
   const MEET = [0.34, 0.66], LAND = [0.52, 0.32];
@@ -97,7 +105,7 @@ window.heroSky = ({ ease }) => {
   // the summits (WHOLE, a share of the width: the plane's own room), it goes up that far; on lower screens it stays where it is, its foot goes on under the screen's edge, a short scroll
   // away, and the reflection starts from there. (Before, what there was no room for was left out: up to 52 units, 128 on phones on their side, and the reflection began at the cut)
   const MORE = 12, LOWERED = [0.07, 68], AIR = [130, 0.085], EASILY = 40, WHOLE = 0.044;
-  const AREA = 0.62, RIDGE = 0.31, ORBS = 60, SUMMIT = 0.292, PHONE_SUMMIT = 0.244;   // SUMMIT: how far down the hero its highest summits reach; RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
+  const AREA = 0.62, RIDGE = 0.376, ORBS = 60, SUMMIT = 0.359, PHONE_SUMMIT = 1 - (1 - 0.244) * FIT;   // SUMMIT: how far down the hero its highest summits reach; (0.31 and 0.292 until 2026-12-30, when the mountains came down for more sky) RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
   // Sky first (Rishav, 2026-12-29: a heading is to stand in the open sky, and on small tablets and phones on their side the scene left it no room): between the nav bar and
   // the summits there is always at least share of the screen's height, up to most px, set aside before the scene is measured. What then doesn't fit goes under the foot of
   // the screen, water first, up to cut of the scene's height; only after that does the scene stand smaller than the screen is wide. For phones on their side and tablets;
@@ -107,7 +115,7 @@ window.heroSky = ({ ease }) => {
   let S = {}, drop = 0, drawnFor = '', side = 0, bar = [];   // (bar: the sky's colours behind the docked nav bar: a phone's night and day; on wide screens, from the left to the right)
   try { side = localStorage.getItem('side') === 'day' ? 1 : 0; } catch {}
   function place() {
-    const view = document.documentElement.clientWidth, phone = view < 480;   // (upright phones only; from 480 px up, both sides: Rishav, 2026-12-29. It was 641, and one side, that wide, filled the screen. The same number in script.js and the CSS)
+    const view = document.documentElement.clientWidth, phone = window.ONE_SIDE.matches;   // (see the top)
     const css = getComputedStyle(document.documentElement), v = (n) => parseFloat(css.getPropertyValue(n)), nav = v('--dock-top') * 2 + v('--photo-dock');
     const land = view / SHOWN / 2.25 * (1 - PHONE_SUMMIT), sky = Math.max(PHONE_SKY_LEAST[0], view * PHONE_SKY_LEAST[1]);   // (phones: the scene's height from the summits down, and the sky wanted over them)
     const h = phone ? Math.round(Math.max(innerHeight * PHONE_AREA, Math.min(innerHeight * PHONE_MOST, nav + sky + land), nav + 130 + land))   // (a very short window: taller than the screen, and the rest of it scrolls up)
@@ -129,7 +137,7 @@ window.heroSky = ({ ease }) => {
     const hidden = Math.max(innerHeight - foot, Math.round((usual + down) / step) * step), top = foot + hidden - full;   // (full: the whole picture's height; hidden: how much of its foot is under the screen's edge, a scroll away)
     // (lap: how far the section below starts over the hero's foot, so no gap can show between them, nor the hero's last row, half sky, as they move)
     S = { w, x: phone ? 0 : (view - w) / 2, h: foot + hidden, fold: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, full, last: 540 + MORE, top, nav, peak: top + height * summit, ridge: top + height * RIDGE };
-    S.u = Math.min(Math.max(w, 760) / 100, phone ? (S.peak - nav) / 6 : (S.ridge - nav) / 5.5);   // (what the moon and the sun are measured in: never too small on a phone; wide screens: by the mountains under them, lower than the summits)
+    S.u = Math.min(Math.max(phone ? w * FIT : w, 760) / 100, phone ? (S.peak - nav) / 6 : (S.ridge - nav) / 5.5);   // (what the moon and the sun are measured in: never too small on a phone; wide screens: by the mountains under them, lower than the summits)
       // peak: where the highest summits reach; last: the hero's own y at its foot; h: where that foot is; fold: and how much of that the screen shows before any scroll
     return S;
   }

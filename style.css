@@ -189,7 +189,7 @@ body { background: #0B0F2C; }   /* the next section's colour */
 .below .warmth { position: absolute; left: 0; top: 0; width: 100%; height: 40vw; opacity: 0; will-change: opacity; background: linear-gradient(to bottom, rgb(255 134 92 / 0.22), rgb(255 134 92 / 0.16) 40%, rgb(255 134 92 / 0)); }   /* (as warm at the waterline as the land is there, with .warm over it and the glow through the water: measured) */
 .below .veil { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; will-change: opacity; }
 .below canvas { position: absolute; left: 0; top: 0; width: 100%; will-change: opacity; }
-@media (max-width: 479px) {   /* (upright phones: one side at a time. From 480 px up, both, as on a desktop: Rishav, 2026-12-29; the same number in hero-sky.js and script.js) */
+@media (max-width: 479px), (max-width: 1100px) and (orientation: portrait) {   /* (upright phones and tablets: one side at a time, Rishav, 2026-12-30; the same query as ONE_SIDE in hero-sky.js, here and below) */
   .scene { background-image: linear-gradient(#0c1238, #0c1238); }
   .field canvas { display: none; }   /* (a phone's is a plain gradient) */
   .phone-sky { display: block; }
@@ -222,7 +222,7 @@ body { background: #0B0F2C; }   /* the next section's colour */
 .contact-email:hover { background-size: 100% 1.5px; }
 .contact-links { display: flex; gap: var(--nav-gap); }
 /* wide screens: the sky is pale down there on the right: a deeper blue rises softly behind the white links, or they can't be read (as on phones: .contact::before) */
-@media (min-width: 480px) {
+@media (min-width: 1101px), (min-width: 480px) and (orientation: landscape) {   /* (wherever both sides show) */
   .contact { isolation: isolate; }
   .contact-links { position: relative; margin-left: auto; --in: min(380px, 27vw); }   /* (auto: on the right on a line of its own too, as at 480 px, where that blue is) */ /* (--in: how far before the first link it starts) */
   .contact-links::before { content: ''; position: absolute; z-index: -1; inset: -230px calc(-1 * var(--dock-side)) -72px calc(-1 * var(--in)); pointer-events: none;
@@ -243,7 +243,7 @@ body { background: #0B0F2C; }   /* the next section's colour */
   box-shadow: inset 0 -1px 0 rgb(255 255 255 / 0.1), 0 10px 30px rgb(4 10 40 / 0.12);
 }
 .nav-glass.on { opacity: var(--much); visibility: visible; }
-@media (max-width: 479px) { .menu-open .nav-glass { opacity: 1; visibility: visible; } }
+@media (max-width: 479px), (max-width: 640px) and (orientation: portrait) { .menu-open .nav-glass { opacity: 1; visibility: visible; } }
 /* the same behind the name on the opening screen (hero-sky.js fades it) */
 .rest-shade { position: fixed; top: 0; height: var(--area); left: 0; width: 100vw; pointer-events: none; will-change: opacity; background: radial-gradient(ellipse max(46vw, 420px) calc(var(--area) * 0.46) at 52% 47%, rgb(22 34 128 / 0.36), rgb(22 34 128 / 0.32) 30%, rgb(22 34 128 / 0.18) 58%, rgb(22 34 128 / 0.05) 84%, rgb(22 34 128 / 0)); }
 
@@ -336,8 +336,9 @@ body { background: #0B0F2C; }   /* the next section's colour */
     --dock-box-y: 2px;
   }
 }
-@media (max-width: 479px) {
-  .contact { isolation: isolate; flex-direction: column; align-items: flex-start; padding: 40px 0 48px; gap: 12px; }
+@media (max-width: 479px) { .contact { flex-direction: column; align-items: flex-start; padding: 40px 0 48px; gap: 12px; } }
+@media (max-width: 479px), (max-width: 1100px) and (orientation: portrait) {
+  .contact { isolation: isolate; }
   /* by day the sky is pale down here: a deeper blue rises behind the white words, or they can't be read (--day: hero-sky.js) */
   .contact::before { content: ''; position: absolute; z-index: -1; inset: -90px calc(-1 * var(--dock-side)) 0; opacity: var(--day, 0); pointer-events: none; background: linear-gradient(rgb(6 64 196 / 0), rgb(6 64 196 / 0.07) 12%, rgb(6 64 196 / 0.24) 27%, rgb(6 64 196 / 0.46) 43%, rgb(6 64 196 / 0.61) 58%, rgb(6 64 196 / 0.68) 76%); }
 }
@@ -348,13 +349,13 @@ body { background: #0B0F2C; }   /* the next section's colour */
   :root { --photo-dock: 42px; --name-dock: 19px; --title-dock: 11px; --dock-top: 11px; --dock-gap: 9px; --dock-tuck: 0px; --dock-box-x: 6px; --dock-box-y: 2px; }
 }
 
-/* ── Menu button (phones only) ─────────────────────────────
-   Under 480px the links fold behind a hamburger at the top
+/* ── Menu button (phones, and the narrowest upright tablets: MENU in hero-sky.js) ──
+   There the links fold behind a hamburger at the top
    right, level with the docked photo. script.js slides it in as
    the desktop nav would. Tapped, the links drop down in a white
    panel under the header, and the bars turn into a cross. */
 .menu-btn, .side-btn, .side-words { display: none; }
-@media (max-width: 479px) {
+@media (max-width: 479px), (max-width: 640px) and (orientation: portrait) {
   .menu-btn {
     display: grid;
     place-content: center;
@@ -383,7 +384,9 @@ body { background: #0B0F2C; }   /* the next section's colour */
   .menu-open .menu-btn span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
   .menu-open .menu-btn span:nth-child(2) { opacity: 0; }
   .menu-open .menu-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-  /* Night or day: the hero's left half or its right (phones only). On the opening screen it stands at the foot of the
+}
+@media (max-width: 479px), (max-width: 1100px) and (orientation: portrait) {
+  /* Night or day: the hero's left half or its right (upright phones and tablets). On the opening screen it stands at the foot of the
      screen, in the middle, slides off as the scroll starts, and comes in again beside the menu button (script.js; Rishav, 2026-12-27: "a little feature for
      the mobile experience", as the rising and setting look good; for two days it was in the menu). */
   .side-btn {
@@ -418,6 +421,8 @@ body { background: #0B0F2C; }   /* the next section's colour */
   .side-words.by-day span { color: rgb(255 255 255 / 0.6); text-shadow: 0 0 5px rgb(14 66 168 / 0.5), 0 1px 12px rgb(14 66 168 / 0.45); }
   .side-words.by-day span:last-child { color: #fff; text-shadow: 0 0 3px rgb(14 66 168 / 0.6), 0 0 9px rgb(14 66 168 / 0.4), 0 0 16px rgb(255 255 255 / 0.75); }
   .side-words.alone { visibility: hidden; }
+}
+@media (max-width: 479px), (max-width: 640px) and (orientation: portrait) {
   .menu-btn:focus-visible { outline: 2px solid var(--flag-blue); outline-offset: 2px; }
 
   .site-nav {

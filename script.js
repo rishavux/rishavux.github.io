@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const nav = document.getElementById('site-nav');
   const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), words = document.getElementById('side-words'), glass = document.getElementById('nav-glass');
   const scene = document.getElementById('scene'), below = scene.querySelector('.below'), next = document.getElementById('next'), foot = document.getElementById('contact');
-  const phone = matchMedia('(max-width: 479px)');     // upright phones only (hero-sky.js, place()): the menu button, the switch, one side at a time
+  const phone = window.ONE_SIDE, menu = window.MENU;     // (hero-sky.js) upright phones and tablets: the switch, one side at a time; the narrower of them: the menu button
 
   // The menu (phones only): the button opens and closes the
   // links; a link, Escape or a tap elsewhere closes them.
@@ -81,12 +81,12 @@ document.addEventListener('DOMContentLoaded', () => {
     // (only what changes is written: render() calls this on every frame of the arrival)
     document.body.classList.toggle('menu-open', open);
     if (menuBtn.getAttribute('aria-expanded') !== String(open)) { menuBtn.setAttribute('aria-expanded', String(open)); menuBtn.setAttribute('aria-label', open ? 'Close menu' : 'Menu'); }
-    inert(nav, phone.matches ? !open : !document.body.classList.contains('is-docked'));
+    inert(nav, menu.matches ? !open : !document.body.classList.contains('is-docked'));
   }
   menuBtn.addEventListener('click', () => { setMenu(!document.body.classList.contains('menu-open')); });
   nav.addEventListener('click', (e) => {
     const link = e.target.closest('a'); if (!link) return;
-    if (phone.matches) setMenu(false);
+    if (menu.matches) setMenu(false);
     e.preventDefault();
     if (link.hash === '#top') top(); else goTo(document.querySelector(link.hash));
   });
@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // The arrow sits under the title at rest.
     button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
 
-    navH = (phone.matches ? menuBtn : nav).offsetHeight; sideH = sideBtn.offsetHeight; slideBy = px('--nav-slide');
+    navH = (menu.matches ? menuBtn : nav).offsetHeight; sideH = sideBtn.offsetHeight; slideBy = px('--nav-slide');
     // Phones: on the opening screen the switch stands at the foot of the screen, in the middle (Rishav). In a window too low
     // for it to fit under the arrow there, at the right margin instead.
     const sideTop = innerHeight - SETTINGS.switchUp - sideH, fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
@@ -198,8 +198,8 @@ document.addEventListener('DOMContentLoaded', () => {
       button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
     }
     m.side = { x: fits ? (S.view - sideBtn.offsetWidth) / 2 - sideBtn.offsetLeft : S.view - px('--dock-side') - sideBtn.offsetWidth - sideBtn.offsetLeft, y: sideTop - sideBtn.offsetTop };
-    // …and docked, beside the menu button, level with the photo's centre, 16 px from its bars
-    m.beside = { x: menuBtn.offsetLeft + 11 - 16 - sideBtn.offsetWidth - sideBtn.offsetLeft, y: dockP.y - sideH / 2 - sideBtn.offsetTop };
+    // …and docked, beside the menu button, level with the photo's centre, 16 px from its bars; on a tablet, before the links, as far from them as they are from each other
+    m.beside = { x: (menu.matches ? menuBtn.offsetLeft + 11 - 16 : nav.offsetLeft - px('--nav-gap')) - sideBtn.offsetWidth - sideBtn.offsetLeft, y: dockP.y - sideH / 2 - sideBtn.offsetTop };
     m.words = { x: (S.view - words.offsetWidth) / 2, y: sideTop + (sideH - words.offsetHeight) / 2 }; words.classList.toggle('alone', !fits);   // (its two words, either side; at the margin there is no room for them)
     const behind = (x, y, w, h) => [x - 4, y - 3, x + w + 4, y + h + 3].map(Math.round);
     heavens?.layout(!phone.matches ? [behind(N.left, N.top, N.width, N.height), behind(T.left, T.top, T.width, T.height)] : [behind(T.left, T.top, T.width, T.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])]);
@@ -248,8 +248,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const at = heavens ? heavens.orb() : { top: sky.place().nav + 60, size: 40 }, room = at.top - sky.place().nav, past = scrollY - END();   // (room: how far under the bar the moon or the sun hangs; past: how far they have come up)
     const from = Math.max(0, room - 1.15 * at.size), much = ease(from, Math.max(from + 0.6 * at.size, room - 0.15 * at.size), past).toFixed(3);   // (it comes with their glow, never before the page moves, and is whole as they touch the bar: any later, and the sun's glow washed the links out)
     if (much !== glassy) { glassy = much; glass.style.setProperty('--much', much); glass.classList.toggle('on', much > 0); }
-    const { paint, solid } = sky.glass();
-    if (paint !== inked) { inked = paint; glass.style.background = paint; nav.style.backgroundColor = solid || ''; }   // (the phone's menu, let down from the bar, in the bar's colour)
+    const { paint, solid } = sky.glass(), sheet = (menu.matches && solid) || '';
+    if (paint + sheet !== inked) { inked = paint + sheet; glass.style.background = paint; nav.style.backgroundColor = sheet; }   // (the phone's menu, let down from the bar, in the bar's colour)
   }
 
   /* ── A little give ── (Rishav, 2026-12-25)
@@ -299,11 +299,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (inset !== undefined && el.style.inset !== inset) el.style.inset = inset;
     }
     // The nav bar (or, on phones, the menu button) can only be reached once docked.
-    const other = phone.matches ? nav : menuBtn;
+    const other = menu.matches ? nav : menuBtn;
     if (other.style.transform) other.style.transform = other.style.opacity = '';
     inert(menuBtn, p < 1); inert(words, p > 0); inert(sideBtn, p > 0 && p < 1);
     document.body.classList.toggle('is-docked', p >= 1);
-    if (p < 1 || !phone.matches) setMenu(false); else inert(nav, !document.body.classList.contains('menu-open'));
+    if (p < 1 || !menu.matches) setMenu(false); else inert(nav, !document.body.classList.contains('menu-open'));
     button.style.pointerEvents = p > 0 ? 'none' : 'auto';
     inert(next, p < 1); inert(foot, p < 1);   // (or the Tab key would jump past the hero into them)
   }
@@ -324,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
       [name, to(m.N, nx - nw, ny - nh, ns)],
       [title, to(m.T, tx, ny + nh + lerp(m.under[0], m.under[1], size), ts)],
       [box, 'none', 1, `${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size).toFixed(2)}px`],
-      [phone.matches ? menuBtn : nav, `translate(${(slideBy * (1 - arrive)).toFixed(3)}px, ${-navH / 2}px)`, Math.max(READY, arrive)],
+      [menu.matches ? menuBtn : nav, `translate(${(slideBy * (1 - arrive)).toFixed(3)}px, ${-navH / 2}px)`, Math.max(READY, arrive)],
       // the switch (phones): slides down off the foot of the screen as the scroll starts, and comes in beside the menu button, with it
       [sideBtn, p < 0.4 ? `translate(${m.side.x.toFixed(3)}px, ${(m.side.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)` : `translate(${(m.beside.x + slideBy * (1 - arrive)).toFixed(3)}px, ${m.beside.y.toFixed(3)}px)`, p < 0.26 ? 1 : p < 0.4 ? READY : Math.max(READY, arrive)],
       [words, `translate(${m.words.x.toFixed(3)}px, ${(m.words.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)`, p < 0.26 ? 1 : READY],

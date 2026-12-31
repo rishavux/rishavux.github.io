@@ -81,7 +81,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const m = more.getContext('2d'); m.scale(dpr, dpr); const moons = S.phone || ORBS ? [spots[0]] : [];
     const dot = (c, x, y, d, o) => { if (o < 0.04) return; c.fillStyle = `rgba(255,255,255,${o})`; c.beginPath(); c.arc(x, y, d / 2, 0, 7); c.fill(); };
     let a = 7; const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    const each = S.phone ? 420 : Math.max(620, 7.4 * u * u), count = Math.round(w * all / each), high = S.phone ? count : Math.round(w * h / each);   // (larger stars, on a larger screen, further apart)
+    const each = S.phone ? (S.view < 480 ? 420 : 5.7 * u * u) : Math.max(620, 7.4 * u * u), count = Math.round(w * all / each), high = S.phone ? count : Math.round(w * h / each);   // (larger stars, on a larger screen, further apart)
     const named = lockup.querySelector('.lockup-name').offsetWidth * 0.75 + 110;
     for (let i = 0; i < count; i++) {
       const x = rnd() * w, y = i < high ? rnd() * (S.phone ? all : h) : h + rnd() * (all - h), bright = rnd() < 0.045;
@@ -172,7 +172,8 @@ window.heroOptions = async ({ ease, sky, out }) => {
         edge.append(i); box.append(edge); stack.append(box); R[n] = { edge, i };
       }
       const i = L.land = new Image(); i.alt = ''; i.style.cssText = `${boxes.land || 'left:0;top:0;width:100%;height:100%'};visibility:hidden`;
-      if (phone) i.src = `${folder}/land.webp`; else { i.sizes = '100vw'; i.srcset = SRC; }
+      if (phone) i.src = `${folder}/${sky.place().view < 480 ? 'land' : 'land-large'}.webp`;   // (a tablet's is half as large again)
+       else { i.sizes = '100vw'; i.srcset = SRC; }
       loads.push(i.decode()); set.box.append(i);
       await Promise.all(loads);
       set.ready = true;
@@ -191,11 +192,14 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const groups = [];   // each a group that moves together: the element whose being on screen lets it, and how to start or stop it
   let traffic = null, ferry = null;
   const WAKE = 6;   // (the pieces of the ferry's wake)
-  const FERRY_BOX = { left: 62, top: 364.8 / 4.92, width: 50, height: 105.6 / 4.92 };   // (% of the hero, whose picture is 1080 x 492: the ferry's box)
-  // the ferry's way, in % of the hero, along its waterline: from off the right edge to the Bay Bridge (fading out over the last
-  // `fade`, before the near tower), at `speed` % a second, then `gap` seconds before the next comes in
-  const FERRY_WAY = { from: 106, to: 72, fade: 3.5, speed: 0.6, gap: 5, enter: 1.8 };
-  // (to: gone just before its bow meets the near tower's cable; speed: % of the hero a second, 1.3 was too fast (Rishav);
+  const FERRY_BOX = { left: 50, top: 382.8 / 4.92, width: 130, height: 105.6 / 4.92 };   // (% of the hero, whose picture is 1080 x 492: the ferry's box, reaching far past the right edge: its mask hides what is outside it)
+  // the Bay Bridge as the ferry passes behind it: its near tower, its road and its cables, cut out of the ferry's box (tools/render-hero-layers.mjs … bridge). % of the hero wide, from the box's left end
+  const BRIDGE = { src: 'images/hero/bridge.webp', width: 32 };
+  // the ferry's way, in % of the hero, along its waterline: from off the right edge, under the Bay Bridge between its towers, and out into the dawn beyond (melting into it over
+  // the last `fade`), at `speed` % a second, then `gap` seconds before the next comes in. On one side alone (phones, tablets) it sails on off the screen.
+  // (It used to fade out in open water before the bridge, at 72, which showed once the bridge had moved: Rishav, 2026-12-30)
+  const FERRY_WAY = { from: 106, to: 58.5, fade: 6, speed: 0.6, gap: 5, enter: 1.8 }, FERRY_ONE_SIDE = { to: 53.3, fade: 1 };
+  // (speed: % of the hero a second, 1.3 was too fast (Rishav);
   // enter: the first one is already on its way as the hero arrives, its bow this far in from the right edge (Rishav: it came too late))
   loads.push(fetch('images/hero/ambient.json').then((r) => r.json()).then((A) => {
     // each drawing is shown as one picture (made here from its drawing: nothing more to download), in a box where the drawing
@@ -247,7 +251,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
       groups.push({ el: spot, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
     }
     // the ferry: once the hero has arrived it comes in from off the right edge and crosses the near water in a straight line
-    // to the Bay Bridge, fading out as it gets there; a little later the next one comes in from the right. Its wake trails
+    // and under the Bay Bridge; a little later the next one comes in from the right. Its wake trails
     // behind it, its reflection is in the same drawing. The path is in px, made in placeFerry().
     if (A.ferry) {
       const F = A.ferry, run = document.createElement('div'); run.className = 'ferry-run'; life.append(run);
@@ -267,7 +271,14 @@ window.heroOptions = async ({ ease, sky, out }) => {
       ferry = { F, parts };
       const spot = document.createElement('i'); spot.className = 'ferry-spot'; run.append(spot);   // (its lane, to know when it's on screen)
       spot.style.cssText = `left:${X(FERRY_WAY.to)}%;top:${Y(F.at[1] - 2.4)}%;width:${((100 - FERRY_WAY.to) / C.width) * 100}%;height:${(4 / C.height) * 100}%`;
-      groups.push({ el: spot, set: (go) => parts.forEach((q) => (go ? q.anim?.play() : q.anim?.pause())) });
+      groups.push({ el: spot, set: (go) => {
+        if (go && !run.style.maskComposite) {   // (set once it first moves, as the fog's)
+          for (const k of ['maskImage', 'webkitMaskImage']) run.style[k] = `linear-gradient(#000, #000), url("${BRIDGE.src}")`;
+          run.style.maskComposite = 'subtract, add'; run.style.webkitMaskComposite = 'source-out, source-over';
+          run.style.maskRepeat = run.style.webkitMaskRepeat = 'no-repeat'; run.style.maskSize = run.style.webkitMaskSize = `100% 100%, ${BRIDGE.width / C.width * 100}% 100%`;
+        }
+        parts.forEach((q) => (go ? q.anim?.play() : q.anim?.pause()));
+      } });
     }
     return Promise.all(pics);   // (ready before the hero is)
   }));
@@ -541,7 +552,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   function placeFerry() {
     if (!ferry) return;
     const right = Math.max(100, ((S.view - S.x) / S.w) * 100);   // (the screen's right edge, in % of the hero)
-    const { F, parts } = ferry, W = { ...FERRY_WAY, from: FERRY_WAY.from + right - 100 }, travel = (W.from - W.to) / W.speed, loop = travel + W.gap;
+    const { F, parts } = ferry, W = { ...FERRY_WAY, ...(S.phone && FERRY_ONE_SIDE), from: FERRY_WAY.from + right - 100 }, travel = (W.from - W.to) / W.speed, loop = travel + W.gap;
     const [hx, hy] = F.at, unit = (F.px / 100) * S.w;   // (px per boat px)
     // where the boat is t seconds into a crossing, and how much of it shows
     const at = (t) => { const x = t < travel ? W.from - W.speed * t : W.to; return [x, t < travel ? Math.min(1, Math.max(0, (x - W.to) / W.fade)) : 0]; };

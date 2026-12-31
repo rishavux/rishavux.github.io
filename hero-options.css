@@ -127,7 +127,7 @@
 .life .fog-drift img.later { animation-delay: 14s; }   /* (waits its turn: started half way through, it showed over the city before the mask that keeps it behind was on, then snapped back) */
 .life .fog-drift img { -webkit-mask-image: linear-gradient(to left, transparent, #000 14%); mask-image: linear-gradient(to left, transparent, #000 14%); }   /* (its right edge soft, so moving left leaves no line; the mask moves with it, nothing redrawn) */
 .life .fog-drift.drifting img { animation-play-state: running; }
-@media (max-width: 479px) { .life .fog-drift img { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }   /* (a phone shows its left end too) */
+@media (max-width: 479px), (max-width: 1100px) and (orientation: portrait) { .life .fog-drift img { -webkit-mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(to right, transparent, #000 14%, #000 86%, transparent); } }   /* (a phone shows its left end too) */
 /* rolling in from the ocean side (the left), thickening and swelling a little, then thinning away as it goes on */
 @keyframes fog-roll { 0% { transform: translateX(-9%) scaleY(0.94); opacity: 0; } 30% { opacity: 0.62; } 55% { transform: translateX(0.5%) scaleY(1.04); opacity: 0.55; } 100% { transform: translateX(10%) scaleY(1); opacity: 0; } }
 
