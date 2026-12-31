@@ -65,9 +65,9 @@ window.heroSky = ({ ease }) => {
   // The moon sets behind the Himalaya and the sun rises from behind Yosemite, a glow on the horizon before it. Between the two, over MEET, Kathmandu melts into the
   // Bay in the half light: the night's lamps still burning as the Bay comes up out of the dusk. (It was all but black there, one put out before the other was
   // lit, a hole in the middle: Rishav, 2026-12-27, wanted it smoother, "especially at the middle point".) LAND: how lit each side is where it goes or comes.
-  // the hero's two sides stand this much smaller than when the numbers here were set, each from its own outer bottom corner (2026-12-30, Rishav: "a small overall
-  // reduction"; SIDES.scale in ../migration-hero/sides.js, 1.01 of 1.06). Phones and tablets show that much less of its width, so on them everything is as large as it was
-  const FIT = 1.01 / 1.06;
+  // how large the hero's two sides stand, each from its own outer bottom corner, against when the numbers here were set (SIDES.scale in ../migration-hero/sides.js, over 1.06;
+  // 1.01 for a few hours on 2026-12-30). Were they smaller again, phones and tablets would show that much less of its width, so on them everything stays as large as it is
+  const FIT = 1.06 / 1.06;
   const SHOWN = 490 / 1080 * FIT;    // how much of the hero's width a phone shows: Kathmandu from the left edge, the Bay from the right
   const PHONE_AREA = 0.82;     // the hero's share of a phone's height; the next section shows below it…
   const PHONE_SKY_LEAST = [170, 0.46], PHONE_MOST = 0.92;   // …more of it (up to PHONE_MOST) where the open sky between the nav bar and the summits would be less than this: at least 170 px, or this share of the width (Rishav, 2026-12-22: the moon sat too close to the mountains at certain sizes)
@@ -105,7 +105,7 @@ window.heroSky = ({ ease }) => {
   // the summits (WHOLE, a share of the width: the plane's own room), it goes up that far; on lower screens it stays where it is, its foot goes on under the screen's edge, a short scroll
   // away, and the reflection starts from there. (Before, what there was no room for was left out: up to 52 units, 128 on phones on their side, and the reflection began at the cut)
   const MORE = 12, LOWERED = [0.07, 68], AIR = [130, 0.085], EASILY = 40, WHOLE = 0.044;
-  const AREA = 0.62, RIDGE = 0.376, ORBS = 60, SUMMIT = 0.359, PHONE_SUMMIT = 1 - (1 - 0.244) * FIT;   // SUMMIT: how far down the hero its highest summits reach; (0.31 and 0.292 until 2026-12-30, when the mountains came down for more sky) RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
+  const AREA = 0.62, RIDGE = 0.345, ORBS = 60, SUMMIT = 0.327, PHONE_SUMMIT = 1 - (1 - 0.244) * FIT;   // SUMMIT: how far down the hero its highest summits reach; (0.31 and 0.292 until 2026-12-30, when the mountains came down for more sky; 0.376 and 0.359 with the sides at 1.01) RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
   // Sky first (Rishav, 2026-12-29: a heading is to stand in the open sky, and on small tablets and phones on their side the scene left it no room): between the nav bar and
   // the summits there is always at least share of the screen's height, up to most px, set aside before the scene is measured. What then doesn't fit goes under the foot of
   // the screen, water first, up to cut of the scene's height; only after that does the scene stand smaller than the screen is wide. For phones on their side and tablets;

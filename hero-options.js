@@ -203,9 +203,13 @@ window.heroOptions = async ({ ease, sky, out }) => {
   // the ferry's way, in % of the hero, along its waterline: from off the right edge, under the Bay Bridge between its towers, and out into the dawn beyond (melting into it over
   // the last `fade`), at `speed` % a second, then `gap` seconds before the next comes in. On one side alone (phones, tablets) it sails on off the screen.
   // (It used to fade out in open water before the bridge, at 72, which showed once the bridge had moved: Rishav, 2026-12-30)
-  const FERRY_WAY = { from: 106, to: 58.5, fade: 6, speed: 0.6, gap: 5, enter: 1.8 }, FERRY_ONE_SIDE = { to: 53.3, fade: 1 };
+  const FERRY_WAY = { from: 106, to: 56.5, fade: 6, speed: 0.6, gap: 5, enter: 1.8 }, FERRY_ONE_SIDE = { to: 51, fade: 1 };
   // (speed: % of the hero a second, 1.3 was too fast (Rishav);
   // enter: the first one is already on its way as the hero arrives, its bow this far in from the right edge (Rishav: it came too late))
+  // the Bagmati, flowing to the left (Rishav, 2026-12-30: "subtle … just like the dynamic parts on the right side"): its ripples, which the pictures are made without, drifting
+  // past in three depths, the nearer ones a little faster, over broad soft patches; and glints, lit only while they cross what shines on the water (the moon, the fire, the lamps),
+  // so the paths of light stay where they are and the water moves through them. In picture units (1080 wide); `speed` in those a second (the ferry makes 6.5).
+  const RIVER = { width: 0.52, tile: 324, run: 1.7, speed: trial('flow', 1), far: 2.6, middle: 3.7, near: 4.9, patches: 3.2, fade: [66, 97] };   // (width: of the hero; run: how far on past the hero's foot; fade: out into the dawn, % of its width)
   loads.push(fetch('images/hero/ambient.json').then((r) => r.json()).then((A) => {
     // each drawing is shown as one picture (made here from its drawing: nothing more to download), in a box where the drawing
     // was, which is what moves. Drawn in the page, its hundreds of shapes made the browser sort out its layers again on every
@@ -234,6 +238,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const sparks = box(P.sparks, 'pyre-sparks');
     svg(P.sparks, 'pyre-spark', sparks); if (MOTION) svg(P.sparks, 'pyre-spark later', sparks);
     groups.push({ el: base, set: (go) => lamps.classList.toggle('moving', go) });
+    if (A.river) river(A.river);
     // the Bay Bridge's traffic: tiny cars on its top deck, five lanes, all one way, off to San Francisco, as on the real bridge (Rishav, 2026-12-26;
     // they ran both ways), at a steady speed (so slower to the eye far off), each lane a little faster or slower than the next, fading
     // behind the towers' legs and top boxes and into the distance at the city's end. Placed in layout() (they move by px).
@@ -287,6 +292,57 @@ window.heroOptions = async ({ ease, sky, out }) => {
     }
     return Promise.all(pics);   // (ready before the hero is)
   }));
+  function river({ top, lit }) {
+    const R = RIVER, W = R.tile, deep = (100 - top) * 4.92, H = deep * R.run, box = document.createElement('div'); box.className = 'river';
+    box.style.cssText = `left:0;top:${top}%;width:${R.width * 100}%;height:${(100 - top) * R.run}%`;
+    let seed = 67; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), n = (v) => +v.toFixed(2);
+    // (as the hero draws them, water.js: a curved crest, fine at the steps, longer and fuller toward us; once more a tile to the left where it runs over the tile's end)
+    const crest = (x, y, l, h) => [x, ...(x + l > W ? [x - W] : [])].map((x) => `M${n(x)} ${n(y)}q${n(l * 0.42)} ${n(-h)} ${n(l)} 0q${n(-l * 0.5)} ${n(-h * 0.25)} ${n(-l)} 0Z`).join('');
+    const rows = (from, to, gap, some = 1, big = 1) => {
+      let hi = '', lo = '';
+      for (let y = from * deep; y < Math.min(H, to * deep); y += gap * (0.8 + (y / deep) * 0.5)) {
+        const t = y / deep, l0 = (5 + t * 13) * big, h0 = (0.5 + t * 0.7) * big;
+        for (let x = rnd() * 30; x < W; x += l0 * (1.6 + rnd() * rnd() * 9) / some) {
+          const l = l0 * (0.5 + rnd() * 0.9), dy = (rnd() - 0.5) * gap * 0.9, h = h0 * (0.7 + rnd() * 0.6);
+          if (y + dy < h + 0.4) continue;
+          if (rnd() < 0.6) hi += crest(x, y + dy, l, h);
+          if (rnd() < 0.7) lo += crest((x + l * 0.25) % W, y + dy + 0.7 + t * 0.6, l * 0.95, h * 0.9);
+        }
+      }
+      return [hi, lo];
+    };
+    const strip = (parent, inside, speed, still = 0) => {   // a tile, over and over, one tile to the left in its time
+      const e = document.createElement('i'), all = R.width * 1080 + W, svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${n(H)}" width="${W * 3}" height="${n(H * 3)}" preserveAspectRatio="none">${inside}</svg>`;
+      e.style.cssText = `width:${n(all / (R.width * 1080) * 100)}%;background-size:${(W / all * 100).toFixed(4)}% 100%;background-image:url("${URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))}");--tile:${(-W / all * 100).toFixed(4)}%`;
+      if (MOTION && R.speed) { e.style.animationDuration = `${n(W / (speed * R.speed))}s`; e.classList.add('flows'); }
+      parent.append(e); return e;
+    };
+    // broad patches, where the surface lies smoother or rougher
+    let pale = '', dark = '';
+    for (let i = 0; i < 18; i++) {
+      const t = rnd() ** 0.8 * R.run, y = 3 + t * deep * 0.94, rx = 20 + rnd() * 34, ry = 0.8 + t * 1.3, x = rnd() * W;
+      for (const at of [x - W, x, x + W]) { const c = `<ellipse cx="${n(at)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}"/>`; if (i % 2) pale += c; else dark += c; }
+    }
+    strip(box, `<filter id="s" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6 .9"/></filter><g filter="url(#s)"><g fill="#8b9bea" opacity=".17">${pale}</g><g fill="#04061c" opacity=".3">${dark}</g></g>`, R.patches);
+    for (const [from, to, gap, speed] of [[0.06, 0.34, 1.9, R.far], [0.34, 0.74, 2.6, R.middle], [0.74, R.run, 3.3, R.near]]) {
+      const [hi, lo] = rows(from, to, gap);
+      strip(box, `<path d="${lo}" fill="#04061c" opacity=".42"/><path d="${hi}" fill="#a3b2f4" opacity=".36"/>`, speed);
+    }
+    // the glints, seen only on the lights' paths
+    for (const what of ['moon', 'fire']) {
+      const g = document.createElement('div'), at = lit.filter((l) => l[2] === what); g.className = 'river-lit';
+      const paths = at.map(([x, w], i) => { const X = x / R.width, half = Math.max(1.1, w * 0.8) / R.width; return `linear-gradient(90deg, transparent ${n(X - half)}%, rgb(0 0 0 / ${what === 'moon' || i < 2 ? 1 : 0.5}) ${n(X)}%, transparent ${n(X + half)}%)`; }).join(', ');
+      g.style.maskImage = g.style.webkitMaskImage = paths; box.append(g);
+      for (const [from, to, gap, speed] of [[0.05, 0.5, 1.7, R.far * 1.15], [0.5, 1.25, 2.4, R.middle * 1.15]]) {
+        const [hi] = rows(from, to, gap, 3.2, 0.62);
+        strip(g, `<path d="${hi}" fill="${what === 'moon' ? '#e3e9ff' : '#ffb25e'}" opacity=".8"/>`, speed);
+      }
+    }
+    box.style.maskImage = box.style.webkitMaskImage = `linear-gradient(90deg, #000 ${R.fade[0]}%, rgb(0 0 0 / .5) ${(R.fade[0] + R.fade[1]) / 2}%, transparent ${R.fade[1]}%), linear-gradient(#000 ${n(100 / R.run)}%, transparent)`;
+    box.style.maskComposite = 'intersect'; box.style.webkitMaskComposite = 'source-in';
+    lamps.prepend(box);
+    groups.push({ el: box, set: (go) => box.classList.toggle('flowing', go) });
+  }
   // the fog over the Bay: a second copy of its picture (already loaded for the arrival) drifting in from the ocean side as it
   // thickens, then thinning away, over and over. Kept behind Twin Peaks and the city by a mask made of their own pictures,
   // set once it first moves (a mask costs the browser while things under it move, so not during the arrival).

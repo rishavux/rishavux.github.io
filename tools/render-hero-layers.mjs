@@ -62,6 +62,7 @@ try {
   await sleep(1000);   // the last paint
   console.log(await run(`(() => {
     document.querySelector('.hero .plane')?.remove();   // (the page flies it itself: images/hero/plane.svg)
+    document.getElementById('water-river-crests')?.remove();   // (the Bagmati's ripples: the page draws them itself, drifting left: river() in hero-options.js)
     document.head.insertAdjacentHTML('beforeend', '<style>html,body{margin:0!important;padding:0!important;overflow:hidden;background:transparent!important}.hero{position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;border-radius:0!important}.hero .scene,.hero .baked{transition:none!important}</style>');
     const own = { annapurna: 'annapurna', shasta: 'shasta', 'tunnel-view': 'yosemite', 'diablo-back-haze': 'diablo', diablo: 'diablo',
       'shasta-airlight': 'shasta', 'far-mist': 'shasta', 'yosemite-airlight': 'yosemite', 'near-mist': 'yosemite',   // (the air between the mountains, each with the one it lies over; 2026-12-25)
@@ -223,7 +224,16 @@ try {
           viewBox: [a.x, a.y, c.x - a.x, c.y - a.y].map(n).join(' '), svg: '<defs>' + ids.map((id) => svg.querySelector('#' + CSS.escape(id))?.outerHTML || '').join('') + '</defs>' + markup,
           at: [+(mid.x / 1080 * 100).toFixed(3), +(mid.y / ${H} * 100).toFixed(3)], px: +(Math.hypot(ctm.a, ctm.b) / 1080 * 100).toFixed(5) };
       })();
-      return { traffic, ferry, pyre: { glow: piece([glow], glow.outerHTML, 2), smoke: piece([smoke], smoke.outerHTML, 10), base: piece(base, html(base), 3), flames: piece(flames, html(flames), 4), front: piece(front, html(front), 3), sparks: piece(sparks, html(sparks), 3) } };
+      const river = (() => {
+        // the Bagmati, for the page to draw its ripples drifting left: its top edge in % of the picture, and what shines on it (the moon, the fire, the lamps),
+        // each [its middle, half its width, in % of the picture's width, which light]
+        const q = document.getElementById('light-fire-on-water').getBoundingClientRect(), G = document.getElementById('water-glade').getBoundingClientRect();
+        const lit = [[(G.left + G.width / 2) / 10.8, G.width / 2 / 10.8, 'moon']];
+        for (const e of document.querySelectorAll('#light-fire-on-water > rect')) { const b = e.getBoundingClientRect(); lit.push([(b.left + b.width / 2) / 10.8, b.width / 2 / 10.8, 'fire']); }
+        const y = q.top / ${H} * 100;
+        return { top: +y.toFixed(2), lit: lit.map(([x, w, what]) => [+x.toFixed(2), +w.toFixed(2), what]) };
+      })();
+      return { traffic, ferry, river, pyre: { glow: piece([glow], glow.outerHTML, 2), smoke: piece([smoke], smoke.outerHTML, 10), base: piece(base, html(base), 3), flames: piece(flames, html(flames), 4), front: piece(front, html(front), 3), sparks: piece(sparks, html(sparks), 3) } };
     })()`);
     if (pieces.ferry) console.log('ferry', Math.round(pieces.ferry.svg.length / 1024) + ' KB', pieces.ferry.box, 'at', pieces.ferry.at, 'px', pieces.ferry.px);
     const text = JSON.stringify(pieces);
@@ -415,7 +425,7 @@ try {
     for (const n of [...below, 'light', ...marks]) total += readFileSync(join(out, `${n}.webp`)).length;
     writeFileSync(join(out, 'boxes.json'), JSON.stringify(prev, null, 1));
   } else if (want === 'bridge') {
-    const x = 1080 * 0.5, y = 382.8, w = 1080 * 0.32, h = 105.6, clear = 1080 * 0.659;   // (the ferry's box, hero-options.js; clear: left of this nothing hides the ferry)
+    const x = 1080 * 0.5, y = 382.8, w = 1080 * 0.32, h = 105.6, clear = 1080 * 0.642;   // (the ferry's box, hero-options.js; clear: left of this nothing hides the ferry)
     await run(`parts.forEach(([el, l]) => { const on = el.id === 'bay-bridge'; el.style.display = on || !['sky', 'heavens', 'none'].includes(l) ? '' : 'none'; el.style.opacity = on ? '' : 0; }); ${settle}`);
     const png = (await send('Page.captureScreenshot', { format: 'png', clip: { x, y, width: w, height: h, scale: 1 } })).result.data;
     const cut = await run(`(async () => { const i = await createImageBitmap(await (await fetch('data:image/png;base64,${png}')).blob()), c = new OffscreenCanvas(i.width, i.height), x = c.getContext('2d'); x.drawImage(i, 0, 0);

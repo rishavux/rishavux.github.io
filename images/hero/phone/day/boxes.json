@@ -1,11 +1,11 @@
 {
- "water": "left:53.796%;top:60.366%;width:46.204%;height:39.634%",
- "bay": "left:55.556%;top:54.675%;width:44.444%;height:45.325%",
- "peaks": "left:56.019%;top:54.878%;width:43.981%;height:18.293%",
- "shasta": "left:53.796%;top:36.179%;width:46.204%;height:21.951%",
- "yosemite": "left:75.648%;top:36.585%;width:24.352%;height:19.919%",
- "diablo": "left:54.63%;top:44.919%;width:31.296%;height:11.585%",
- "fog": "left:53.796%;top:51.423%;width:46.204%;height:23.374%",
- "light": "left:54.63%;top:46.951%;width:45.37%;height:51.016%",
- "land": "left:53.796%;top:36.179%;width:46.204%;height:63.821%"
+ "water": "left:53.796%;top:58.537%;width:46.204%;height:41.463%",
+ "bay": "left:53.889%;top:52.439%;width:46.111%;height:47.561%",
+ "peaks": "left:53.889%;top:52.846%;width:38.704%;height:19.106%",
+ "shasta": "left:53.796%;top:33.13%;width:46.204%;height:23.171%",
+ "yosemite": "left:74.444%;top:33.537%;width:25.556%;height:20.935%",
+ "diablo": "left:53.796%;top:42.276%;width:31.481%;height:12.195%",
+ "fog": "left:53.796%;top:49.187%;width:46.204%;height:24.39%",
+ "light": "left:53.426%;top:44.919%;width:46.574%;height:48.577%",
+ "land": "left:53.796%;top:33.13%;width:46.204%;height:66.87%"
 }

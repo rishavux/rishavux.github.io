@@ -42,7 +42,8 @@ const settings = {
     }
     if (g.diablo) Object.assign(g.diablo, { cutLeft: 505, leftFade: 1, air: 0 });
     if (g.shasta) g.shasta.air = 0;   // (no sunrise beside them here, so none of its air on their west ends)
-    if (g.cityHills) g.cityHills.fadeIn = [540, 560];   // (the hills behind the city whole to the screen's edge)
+    if (g.cityHills) g.cityHills.fadeIn = g.cityHills.quiet.fadeIn = [540, 560];   // (the hills behind the city whole to the screen's edge…)
+    if (g.southBlocks) Object.assign(g.southBlocks, { fadeIn: [540, 560], behind: [540, 541] });   // (…and the buildings on them)
     if (g.fog) Object.assign(g.fog.bank, { from: 520, fadeFrom: 521, puffs: 206 });
     // (and none of the Bagmati: its dark patches ended in a small hard dash at the Bay's left edge, right on the waterline, 2026-12-24)
     if (g.water) { g.water.river = 0; Object.assign(g.water.middle, { bayFrom: 440, riverFadeFrom: 0, riverFadeTo: 1, split: 0 }); g.water.reflections = g.water.reflections.filter((r) => r.id !== 'pashupatinath'); g.water.body.stops = [[0, '#8db0de', 0.75], [740, '#8db0de', 0.75], [900, '#8db0de', 0]]; }
