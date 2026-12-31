@@ -104,21 +104,26 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const now = `${S.view}x${S.w}x${S.h}x${S.top}x${innerHeight}${clear}`;
     if (starred !== now) { starred = now; drawStars(u); }
   }
-  // How they set, and rise (phones): on one wheel, a true circle round the middle of the screen (Rishav, 2026-12-29: "moving circularly. the arch should be circular and
-  // parallel", "both emerge from the mountains, not from the sides of the screen"). The moon goes down its left side as the sun comes up its right, the foot of the wheel
-  // deep behind the mountains; the plane hovers inside it.
-  // SPOT: where on it they rest, at the furthest in (share of the screen's width, from its side); GROW: how much larger the wheel is than it need be to pass there (Rishav,
-  // 2026-12-29: "needs to expand a bit"; it was 1), they resting as high as before, further out; FOOT: how far down the hero its foot is; CLEAR: the least there is between them and the side of
-  // the screen (px); DEEP: how far round they go, in degrees under the level of its middle (90: its foot)
-  const WHEEL = { spot: 0.2, grow: trial('grow', 1.15), foot: 0.46, clear: 4, deep: 85 };
+  // How they set, and rise (phones): on one oval, round the middle of the screen, in step (Rishav, 2026-12-29: "moving circularly. the arch should be circular and
+  // parallel", "both emerge from the mountains, not from the sides of the screen"). The moon goes down its left side as the sun comes up its right; the plane hovers
+  // inside it. It was a true circle with its foot behind the mountains in the middle, so both came and went at nearly the same spot; now it is still wide where it
+  // meets the mountains, one far to the left, one far to the right (Rishav, 2026-12-30: "keep the circular arch but … more oval so that they both aren't coming out /
+  // going in from and to the same spot").
+  // Where they rest is as before, on the circle through SPOT (share of the screen's width, from its side), GROW times as large as it need be, its foot FOOT of the way
+  // down the hero; CLEAR: the least there is between them and the side of the screen (px). The oval goes through there and over the mountains (MEETS of the way down the
+  // hero) at SETS (share of the width, from its side), and at its widest is OUT of the way from the resting place to the side; UNDER: how much further down they go, out of sight (their own sizes)
+  const WHEEL = { spot: 0.2, grow: trial('grow', 1.15), foot: 0.46, clear: 4, sets: trial('sets', 0.15), out: trial('out', 0.85), meets: trial('meets', 0.44), under: trial('under', 1.6) };
   let wheel = null;
-  function hang(y) {   // (y: how high they would like to rest; where the wheel would then be wider than the screen, it is smaller, and they rest a little lower)
-    const half = S.view * (0.5 - WHEEL.spot), foot = S.top + S.height * WHEEL.foot, tall = foot - y;
-    const r = Math.min(S.view / 2 - 2.4 * S.u - WHEEL.clear, WHEEL.grow * (half * half + tall * tall) / (2 * tall)), up = Math.max(0, Math.min(foot - r - y, Math.sqrt(Math.max(0, r * r - half * half))));
-    wheel = { x: S.view / 2, y: foot - r, r, rest: Math.asin(Math.min(1, up / r)) };
-    return wheel.y - up;
+  function hang(y) {   // (y: how high they would like to rest; where the circle would then be wider than the screen, it is smaller, and they rest a little lower)
+    const half = S.view * (0.5 - WHEEL.spot), foot = S.top + S.height * WHEEL.foot, tall = foot - y, most = S.view / 2 - 2.4 * S.u - WHEEL.clear;
+    const r = Math.min(most, WHEEL.grow * (half * half + tall * tall) / (2 * tall)), up = Math.max(0, Math.min(foot - r - y, Math.sqrt(Math.max(0, r * r - half * half))));
+    const rests = { x: Math.sqrt(r * r - up * up), y: foot - r - up }, sets = { x: Math.min(most, S.view * (0.5 - WHEEL.sets)), y: S.top + S.height * WHEEL.meets };
+    const wide = Math.max(rests.x, sets.x) + (most - Math.max(rests.x, sets.x)) * WHEEL.out, over = Math.acos(rests.x / wide), under = Math.acos(sets.x / wide);
+    const high = (sets.y - rests.y) / (Math.sin(over) + Math.sin(under)), mid = rests.y + high * Math.sin(over);
+    wheel = { x: S.view / 2, y: mid, wide, high, rest: over, deep: Math.asin(Math.min(0.98, (sets.y + 2.4 * S.u * WHEEL.under - mid) / high)) };
+    return rests.y;
   }
-  function round(i, set) { const a = wheel.rest - (wheel.rest + WHEEL.deep * Math.PI / 180) * set; return { x: wheel.x + [-1, 1][i] * wheel.r * Math.cos(a), y: wheel.y - wheel.r * Math.sin(a) }; }
+  function round(i, set) { const a = wheel.rest - (wheel.rest + wheel.deep) * set; return { x: wheel.x + [-1, 1][i] * wheel.wide * Math.cos(a), y: wheel.y - wheel.high * Math.sin(a) }; }
   function renderSky(q) {
     const t = q * LONG, l = S.phone ? sky.light() : null, lit = ease(0.7, 2, t);
     put(stars, 'none', l ? l.stars : OPENING ? 1 : Math.max(READY, lit));   // (all but invisible until its time, like the hero's pieces)
