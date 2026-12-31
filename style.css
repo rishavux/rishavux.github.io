@@ -149,6 +149,14 @@ a { color: inherit; text-decoration: none; }
 .site-nav, .menu-btn, .side-btn { will-change: transform, opacity; }
 .is-docked:not(.is-moving) .lockup > * { will-change: auto; }
 
+/* Nothing shows until script.js has put it in its place (.set): before that the photo stood 5 to 60 px too high, the switch and the arrow in the top left corner. Then they
+   fade in, the name and the title with their own letters (.lettered): in another font first, they changed width when it came */
+body:not(.set) :is(.lockup, .scroll-btn, .side-btn, .flyer), body:not(.lettered) .side-words { visibility: hidden !important; }
+.lockup-photo { animation: comes-in 0.5s ease-out; }
+.lockup-name, .lockup-title { transition: opacity 0.5s ease-out; }
+body:not(.lettered) :is(.lockup-name, .lockup-title) { opacity: 0; }
+@keyframes comes-in { from { opacity: 0; } }
+
 /* ── Nav bar ──────────────────────────────────────────────
    Level with the docked photo's centre, on the right. script.js
    sets its opacity and slide; it can't be reached until docked. */

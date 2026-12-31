@@ -78,7 +78,7 @@ window.openingPlane = ({ ease }) => {
     // spot: where the arrow stands on the opening screen (its middle) and how long the plane is there; over: where the hero's plane hovers (hero-options.js), or null without the hero
     layout(spot, over) {
       rest = { x: spot.x, y: spot.y, u: spot.long / LONG };
-      hover = over && { x: over.x + over.wide * DRAWN.x / DRAWN.wide, y: over.y + over.wide * DRAWN.y / DRAWN.wide, u: over.wide / DRAWN.wide, S: over.S, roomy: over.S.view > 640 && over.S.view > innerHeight * 1.2 && innerHeight >= 560 };   // (roomy: a desktop's window)
+      hover = over && { x: over.x + over.wide * DRAWN.x / DRAWN.wide, y: over.y + over.wide * DRAWN.y / DRAWN.wide, u: over.wide / DRAWN.wide, S: over.S, roomy: over.S.view > 640 && over.S.view > screenHigh() * 1.2 && screenHigh() >= 560 };   // (roomy: a desktop's window)
       base = Math.ceil(Math.max(rest.u, hover ? hover.u : 0) * ROLL.box); el.style.width = el.style.height = `${base}px`; el.style.setProperty('--m', `${(base / ROLL.box).toFixed(3)}px`);
       el.style.setProperty('--nod', `${(this.nod(spot.long) * base / (rest.u * FLY.short * ROLL.box)).toFixed(1)}px`);   // (in its own box, which is drawn smaller)
       stand();
@@ -102,7 +102,7 @@ window.openingPlane = ({ ease }) => {
     at: () => at,
     // the moonlit picture over the other, on phones (0 to 1); each loaded only when it is wanted
     light(dark) {
-      for (const [img, much, name] of [[day, dark < 1, 'plane-roll'], [night, dark > 0, 'plane-roll-night']]) if (much && !img.getAttribute('src')) img.src = `images/hero/${name}.webp`;
+      for (const [img, much, name] of [[day, dark < 1, 'plane-roll'], [night, dark > 0, 'plane-roll-night']]) if (much && !img.getAttribute('src')) img.src = pic(`images/hero/${name}.webp`);
       if (night.style.opacity !== String(dark)) { night.style.opacity = String(dark); day.style.opacity = dark === 1 ? '0' : '1'; }
     },
     nod: (long) => long * FLY.nod,

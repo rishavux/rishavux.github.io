@@ -1,5 +1,5 @@
 /* The hero after the scroll, across the whole screen. See hero-options.js. */
-.stage { position: fixed; left: 0; will-change: transform; pointer-events: none; }
+.stage { position: fixed; left: 0; will-change: transform; pointer-events: none; transform-origin: 0 0; }   /* (0 0: scaled from its corner while the window is dragged: layout() in hero-options.js) */
 /* (.pieces: the pictures for this kind of screen, wide or phone: the pieces in .stack, the finished hero over it. .both, while it takes their place:
    the two added up, one going as the other comes, so nothing shows through) */
 .stage .pieces, .pieces .stack { left: 0; top: 0; width: 100%; height: 100%; will-change: auto; }

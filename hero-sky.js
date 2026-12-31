@@ -18,6 +18,16 @@
 // The same two queries are in style.css and hero-options.css
 window.ONE_SIDE = matchMedia('(max-width: 479px), (max-width: 1100px) and (orientation: portrait)');
 window.MENU = matchMedia('(max-width: 479px), (max-width: 640px) and (orientation: portrait)');
+// Every file of the page is asked for under its version (?v=…, written into index.html by tools/stamp.mjs), the code under one, the pictures under another. GitHub lets a browser
+// keep each file for ten minutes, each by its own clock: just after a push a visitor could get the old pictures with the new finished hero, and things changed size as it arrived
+window.CODE = new URL(document.currentScript.src).search;
+window.pic = (path) => `${path}${document.documentElement.dataset.pictures ? `?v=${document.documentElement.dataset.pictures}` : ''}`;
+// How tall the screen is, for everything on the page. On a phone the browser's own bars come and go as one scrolls, and innerHeight with them: laid out anew each time, the whole
+// hero jumped down and up again. So it is the height with the bars there (100svh), which stays the same; elsewhere the two are one. `anew`: measured again (script.js, on resize)
+window.screenHigh = (() => {
+  let high = 0; const ruler = document.createElement('i'); ruler.id = 'ruler'; ruler.style.cssText = 'position:fixed;left:0;top:0;width:0;height:100svh;visibility:hidden;pointer-events:none';
+  return (anew) => { if (anew || !high) { if (!ruler.isConnected) document.body.append(ruler); const h = ruler.offsetHeight; high = h && Math.abs(innerHeight - h) > 1 ? h : innerHeight; } return high; };
+})();
 window.heroSky = ({ ease }) => {
   const LOW = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#10163F'], [0.3, '#2A2E68'], [0.37, '#675789'], [0.44, '#B07A8E'], [0.5, '#E09C88'], [0.56, '#F2C89A'], [0.62, '#EEDFC0'], [0.69, '#BFDFF6'], [0.78, '#7ABAF6'], [0.89, '#3A8CEE'], [1, '#1562DC']];   // at the horizon
   const HIGH = [[0, '#02030A'], [0.11, '#060A20'], [0.21, '#0F153D'], [0.3, '#232A64'], [0.37, '#3F4488'], [0.44, '#6066AC'], [0.5, '#828AC8'], [0.56, '#97A9E1'], [0.62, '#97B8EE'], [0.69, '#87BBF5'], [0.78, '#64A5F0'], [0.89, '#3382E9'], [1, '#1158D3']];   // overhead
@@ -118,9 +128,9 @@ window.heroSky = ({ ease }) => {
     const view = document.documentElement.clientWidth, phone = window.ONE_SIDE.matches;   // (see the top)
     const css = getComputedStyle(document.documentElement), v = (n) => parseFloat(css.getPropertyValue(n)), nav = v('--dock-top') * 2 + v('--photo-dock');
     const land = view / SHOWN / 2.25 * (1 - PHONE_SUMMIT), sky = Math.max(PHONE_SKY_LEAST[0], view * PHONE_SKY_LEAST[1]);   // (phones: the scene's height from the summits down, and the sky wanted over them)
-    const h = phone ? Math.round(Math.max(innerHeight * PHONE_AREA, Math.min(innerHeight * PHONE_MOST, nav + sky + land), nav + 130 + land))   // (a very short window: taller than the screen, and the rest of it scrolls up)
-      : Math.min(innerHeight, Math.max(view * AREA, view / 2.25 + 190, innerHeight * TALL));
-    const first = !phone && (room === null ? roomy.matches : room !== '0'), least = first ? Math.min(FIRST.most, innerHeight * FIRST.share) : 0;   // (least: the open sky set aside)
+    const h = phone ? Math.round(Math.max(screenHigh() * PHONE_AREA, Math.min(screenHigh() * PHONE_MOST, nav + sky + land), nav + 130 + land))   // (a very short window: taller than the screen, and the rest of it scrolls up)
+      : Math.min(screenHigh(), Math.max(view * AREA, view / 2.25 + 190, screenHigh() * TALL));
+    const first = !phone && (room === null ? roomy.matches : room !== '0'), least = first ? Math.min(FIRST.most, screenHigh() * FIRST.share) : 0;   // (least: the open sky set aside)
     // wide screens: the whole width, but for a very wide, low window, with no room left for the moon and the sun: there it stands smaller, in the
     // middle, its two ends melting into the sky (edges() in hero-options.js)
     const summit = phone ? PHONE_SUMMIT : SUMMIT;
@@ -129,12 +139,12 @@ window.heroSky = ({ ease }) => {
     // (its foot on the area's foot: the river and the ocean show whole, Rishav, 2026-12-22, but where the sky comes first. And on a whole px that is a whole
     // point of the screen too: at a part of one, the layers that meet there each round it their own way, and a hairline shows along the waterline)
     const dots = devicePixelRatio || 1, step = [1, 2, 3, 4, 5, 8].find((n) => Math.abs(n * dots - Math.round(n * dots)) < 0.02) || 1 / dots;
-    const height = w / 2.25, unit = w / 1080, wanted = MORE * unit, under = Math.min(wanted, Math.max(0, innerHeight - h));   // (height: down to y 540, what everything on the page is measured by; under: how much of the rest there is room for under it)
+    const height = w / 2.25, unit = w / 1080, wanted = MORE * unit, under = Math.min(wanted, Math.max(0, screenHigh() - h));   // (height: down to y 540, what everything on the page is measured by; under: how much of the rest there is room for under it)
     const open = h - height * (1 - summit) - nav, spare = phone ? 0 : Math.max(0, open - Math.max(AIR[0], view * AIR[1], least)), fits = !phone && open - (wanted - under) >= Math.max(view * WHOLE, least);   // (open: the sky over the summits, with the scene's old foot, y 540, at the area's)
     const up = fits ? wanted - under : Math.min(wanted - under, Math.min(spare, EASILY * unit) + 0.5 * Math.max(0, spare - EASILY * unit));
-    const foot = Math.round((h + under + Math.min(innerHeight * LOWERED[0] + LOWERED[1] * unit, Math.max(0, innerHeight - h - under))) / step) * step;
+    const foot = Math.round((h + under + Math.min(screenHigh() * LOWERED[0] + LOWERED[1] * unit, Math.max(0, screenHigh() - h - under))) / step) * step;
     const full = Math.round((480 + MORE) * unit * dots) / dots, usual = wanted - under - up, down = first ? Math.min(height * FIRST.cut, Math.max(0, nav + least - (foot + usual - full + height * summit))) : 0;   // (down: how much further the scene goes down for that sky)
-    const hidden = Math.max(innerHeight - foot, Math.round((usual + down) / step) * step), top = foot + hidden - full;   // (full: the whole picture's height; hidden: how much of its foot is under the screen's edge, a scroll away)
+    const hidden = Math.max(screenHigh() - foot, Math.round((usual + down) / step) * step), top = foot + hidden - full;   // (full: the whole picture's height; hidden: how much of its foot is under the screen's edge, a scroll away)
     // (lap: how far the section below starts over the hero's foot, so no gap can show between them, nor the hero's last row, half sky, as they move)
     S = { w, x: phone ? 0 : (view - w) / 2, h: foot + hidden, fold: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, full, last: 540 + MORE, top, nav, peak: top + height * summit, ridge: top + height * RIDGE };
     S.u = Math.min(Math.max(phone ? w * FIT : w, 760) / 100, phone ? (S.peak - nav) / 6 : (S.ridge - nav) / 5.5);   // (what the moon and the sun are measured in: never too small on a phone; wide screens: by the mountains under them, lower than the summits)
@@ -155,16 +165,26 @@ window.heroSky = ({ ease }) => {
     }
     x.putImageData(img, 0, 0);
   }
-  function layout() {
+  function level() {   // (a phone's lower sky and the glow on its horizon)
+    ground.style.top = `${S.top}px`; ground.style.height = `${S.h - S.top}px`;   // (from the hero's y 60 down)
+    const g = S.view * 2.4; glow.style.cssText = `width:${g}px;height:${g * 0.8}px;left:${S.view * 0.8 - g / 2}px;top:${S.top + S.height * 0.4 - g * 0.4}px`; sinks = screenHigh() - (S.top + S.height * 0.4);
+  }
+  // rough: the window is still being dragged: what is there already is only stretched to fit (drawing it takes 25 to 45 ms, and at every step of the way the page crept along); true if it was
+  let drawnOn = null;
+  function layout(rough) {
     place();
     drop = Math.round(S.fold * LOWER);
     const key = `${S.view}x${S.w}x${S.h}x${S.top}x${S.fold}`;
-    if (key === drawnFor) return;
-    drawnFor = key;
+    if (key === drawnFor) return false;
+    if (rough && drawnOn && drawnOn.phone === S.phone && !drawnOn.x && !S.x) {   // (x: a very wide, low window, whose melting ends are made from this sky: drawn each time)
+      for (const c of S.phone ? [canvas, dayCanvas] : [canvas]) { c.style.width = `${S.view}px`; c.style.height = `${S.h + drop}px`; c.style.top = `${-drop}px`; }
+      if (S.phone) level(); else { ground0.style.width = `${S.view}px`; ground0.style.height = `${S.h + drop}px`; }
+      return true;
+    }
+    drawnFor = key; drawnOn = S;
     if (S.phone) {
       drawPhone(canvas, PHONE_SKY.night.stops); drawPhone(dayCanvas, PHONE_SKY.day.stops);
-      ground.style.top = `${S.top}px`; ground.style.height = `${S.h - S.top}px`;   // (from the hero's y 60 down)
-      const g = S.view * 2.4; glow.style.cssText = `width:${g}px;height:${g * 0.8}px;left:${S.view * 0.8 - g / 2}px;top:${S.top + S.height * 0.4 - g * 0.4}px`; sinks = innerHeight - (S.top + S.height * 0.4);
+      level();
       const y = S.last - (S.h - S.nav / 2) / (S.w / 1080); bar = [skyAt(PHONE_SKY.night.stops, y), mix(skyAt(PHONE_SKY.day.stops, y), SHADE, SHADE[3])];
       return;
     }
@@ -205,7 +225,7 @@ window.heroSky = ({ ease }) => {
   // initial unscrolled state"). The same colours at the same heights as the canvas and .foot have there (see render())
   let painted = '';
   function opening(day, dusk) {
-    const u = 1080 / S.w, first = S.last - (S.h + drop) * u, high = Math.min(PHONE_SKY.night.stops[2][0], first + innerHeight * u), marks = [first, ...PHONE_SKY.night.stops.map(([y]) => y).filter((y) => y > first && y < high), high];   // (in the hero's units: 60, where .foot takes over)
+    const u = 1080 / S.w, first = S.last - (S.h + drop) * u, high = Math.min(PHONE_SKY.night.stops[2][0], first + screenHigh() * u), marks = [first, ...PHONE_SKY.night.stops.map(([y]) => y).filter((y) => y > first && y < high), high];   // (in the hero's units: 60, where .foot takes over)
     const list = marks.map((y) => [y, skyAt(PHONE_SKY.night.stops, y), skyAt(PHONE_SKY.day.stops, y)]);
     PHONE_SKY.night.rest.forEach(([y, c], n) => { if (y > high) list.push([y, bytes(c), bytes(PHONE_SKY.day.rest[n][1])]); });
     return `linear-gradient(${list.map(([y, a, b]) => `rgb(${mix(a, b, day).map((v) => Math.round(v * (1 - dusk))).join(' ')}) ${((y - first) / u).toFixed(1)}px`).join(', ')})`;
@@ -245,10 +265,10 @@ window.heroSky = ({ ease }) => {
       dusk.style.opacity = String(l.dusk); glow.style.opacity = String(Math.max(READY, l.glow)); glow.style.transform = `translateY(${((1 - ease(0, 0.25, q)) * sinks).toFixed(1)}px)`;   // (all but invisible, so they are ready)
       rest.style.opacity = '0'; navShade.style.opacity = String(l.day);
       // (what lies below turns with the sky, night's to day's, and goes dark with the land)
-      const key = `${l.day.toFixed(3)} ${l.dusk.toFixed(3)} ${innerHeight} ${S.h} ${S.last}`;
+      const key = `${l.day.toFixed(3)} ${l.dusk.toFixed(3)} ${screenHigh()} ${S.h} ${S.last}`;
       if (key !== painted) {
         painted = key;
-        const c = mix(SECTION[0], SECTION[1], l.day).map((v) => Math.round(v * (1 - l.dusk))).join(' '), ends = innerHeight - S.h + 48, gone = innerHeight * 0.6;   // (48: more than the page gives while the hero arrives)
+        const c = mix(SECTION[0], SECTION[1], l.day).map((v) => Math.round(v * (1 - l.dusk))).join(' '), ends = screenHigh() - S.h + 48, gone = screenHigh() * 0.6;   // (48: more than the page gives while the hero arrives)
         document.body.style.background = `rgb(${c})`;
         // under the reflection that colour goes on to the foot of the hero's screen, then melts away, and the sections' own sky (.field) is behind it
         below.style.background = `linear-gradient(rgb(${c}) ${ends}px, ${Array.from({ length: 9 }, (_, n) => `rgb(${c} / ${(1 - ease(0, 1, (n + 1) / 9)).toFixed(3)}) ${Math.round(ends + (gone - 48) * (n + 1) / 9)}px`).join(', ')}) content-box`;

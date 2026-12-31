@@ -105,27 +105,27 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   const SLOWS = 0.2;   // (from when on, in screens scrolled)
   let sinks = 0, lags = 0;   // (sinks: how far on the page is when the hero's foot, and the sky's ground behind it, have gone under the nav bar; lags: how much less than the page the scene moves on the way to Projects, px)
-  function measure() {
+  function measure(rough = false) {   // (rough: the window is still being dragged; true if what takes long to draw was only stretched to fit)
     if (forming) flyer?.set('hero');
     const air = flight && !forming && { way: flight.way, at: flight.at() };   // (a new size while it moves: on from the same moment, along the new way)
     ground();
     [photo, name, title].forEach((el) => { el.style.transform = 'none'; });
-    sky.layout();
-    const S = sky.place(), room = Math.min(innerHeight, S.h + sky.drop());   // (room: how much of the screen is sky at rest: all of it, but on a tall tablet)
+    let left = sky.layout(rough);
+    const S = sky.place(), room = Math.min(screenHigh(), S.h + sky.drop());   // (room: how much of the screen is sky at rest: all of it, but on a tall tablet)
     // (`.below`, under the hero's foot: the hero's reflection, fading into the next section's colour. It starts lower with the hero, by drop())
-    scene.style.width = `${S.view}px`; scene.style.height = `${Math.max(S.h + Math.max(S.height * sky.DEPTH, sky.drop() + S.height * 0.3), S.phone ? innerHeight * 1.62 : 0)}px`;   // (phones: as far down as .below still has colour, hero-sky.js)
+    scene.style.width = `${S.view}px`; scene.style.height = `${Math.max(S.h + Math.max(S.height * sky.DEPTH, sky.drop() + S.height * 0.3), S.phone ? screenHigh() * 1.62 : 0)}px`;   // (phones: as far down as .below still has colour, hero-sky.js)
     scene.querySelector('.below').style.top = `${S.h - S.lap}px`;
     scene.style.setProperty('--area', `${room}px`);   // (what is laid over the whole sky is this tall)
     // every section fills the screen (Rishav, 2026-12-25): the hero, with its reflection under it, then the next ones
-    document.documentElement.style.setProperty('--screen', `${innerHeight}px`);
-    next.style.marginTop = `${Math.max(0, S.h - innerHeight)}px`;
+    document.documentElement.style.setProperty('--screen', `${screenHigh()}px`);
+    next.style.marginTop = `${Math.max(0, S.h - screenHigh())}px`;
     labelSide();
     const css = getComputedStyle(document.documentElement);
     const px = (v) => parseFloat(css.getPropertyValue(v));
-    sinks = Math.min(Math.max(S.h, room), innerHeight) - 2 * px('--dock-top') - px('--photo-dock');   // (room: on an upright tablet the sky's ground ends lower than the hero does)
+    sinks = Math.min(Math.max(S.h, room), screenHigh()) - 2 * px('--dock-top') - px('--photo-dock');   // (room: on an upright tablet the sky's ground ends lower than the hero does)
     // (Projects opens on the reflection from this deep on, where there is still something of it to see: where the hero ends higher up the screen, as on phones, only its last faint end was left)
     const DEEP = 0.12, bar = 2 * px('--dock-top') + px('--photo-dock');
-    lags = Math.max(0, Math.min(innerHeight * (1 - SLOWS) * 0.4, Math.max(innerHeight, S.h) + bar - S.h - DEEP * S.height));   // (0.4: at its slowest, still going up at 0.4 of the page's pace)
+    lags = Math.max(0, Math.min(screenHigh() * (1 - SLOWS) * 0.4, Math.max(screenHigh(), S.h) + bar - S.h - DEEP * S.height));   // (0.4: at its slowest, still going up at 0.4 of the page's pace)
 
     // At rest, the photo, name, title and arrow together sit in the
     // middle of the screen: as much space above the photo as below
@@ -192,7 +192,7 @@ document.addEventListener('DOMContentLoaded', () => {
     navH = (menu.matches ? menuBtn : nav).offsetHeight; sideH = sideBtn.offsetHeight; slideBy = px('--nav-slide');
     // Phones: on the opening screen the switch stands at the foot of the screen, in the middle (Rishav). In a window too low
     // for it to fit under the arrow there, at the right margin instead.
-    const sideTop = innerHeight - SETTINGS.switchUp - sideH, fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
+    const sideTop = screenHigh() - SETTINGS.switchUp - sideH, fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
     if (flyer && phone.matches && fits) {   // (the plane further down, in the room there is; the photo, the name and the title stay where they are)
       under = Math.max(under, SETTINGS.planeDrop * (sideTop - T.bottom - button.offsetHeight));
       button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
@@ -203,14 +203,15 @@ document.addEventListener('DOMContentLoaded', () => {
     m.words = { x: (S.view - words.offsetWidth) / 2, y: sideTop + (sideH - words.offsetHeight) / 2 }; words.classList.toggle('alone', !fits);   // (its two words, either side; at the margin there is no room for them)
     const behind = (x, y, w, h) => [x - 4, y - 3, x + w + 4, y + h + 3].map(Math.round);
     heavens?.layout(!phone.matches ? [behind(N.left, N.top, N.width, N.height), behind(T.left, T.top, T.width, T.height)] : [behind(T.left, T.top, T.width, T.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])]);
-    hero?.layout();
+    if (hero?.layout(rough)) left = true;
     if (flyer) { flyer.light(dark()); flyer.layout({ x: restN.x, y: T.bottom + under + button.offsetHeight / 2, long: button.offsetWidth }, SETTINGS.hero ? window.planeSpot(S) : null); }
     if (air) fly(air.way, air.at);
     render(progress());
+    return left;
   }
 
   /* ── How far the scroll has got (0 → 1) ── */
-  const END = () => track.offsetHeight - innerHeight;   // where the hero is all in; past it the page scrolls by hand into the next section
+  const END = () => track.offsetHeight - screenHigh();   // where the hero is all in; past it the page scrolls by hand into the next section
   function progress() {
     return docked ? (forming ? forming.q : 1) : clamp01(scrollY / END() / SETTINGS.dockAt);
   }
@@ -260,8 +261,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // the hero's area, the sections under it and the footer, for how far the page has scrolled and how much it gives
   function stand() {
     // (the hero, the sky and the reflection are one piece, which goes up a little slower than the page, so more of the reflection is still there under the nav bar)
-    const past = Math.max(0, scrollY - END()), gone = ease(sinks, innerHeight, past), sceneAt = `translate3d(0, ${(SETTINGS.stays * lags * ease(SLOWS * innerHeight, innerHeight, past) - past - give).toFixed(2)}px, 0)`;
-    if (scene.style.transform !== sceneAt) { scene.style.transform = sceneAt; sky.lifted(SETTINGS.stays * lags * ease(SLOWS * innerHeight, innerHeight, past) - past - give); }
+    const past = Math.max(0, scrollY - END()), gone = ease(sinks, screenHigh(), past), sceneAt = `translate3d(0, ${(SETTINGS.stays * lags * ease(SLOWS * screenHigh(), screenHigh(), past) - past - give).toFixed(2)}px, 0)`;
+    if (scene.style.transform !== sceneAt) { scene.style.transform = sceneAt; sky.lifted(SETTINGS.stays * lags * ease(SLOWS * screenHigh(), screenHigh(), past) - past - give); }
     const sunk = String(+(1 - (1 - SETTINGS.stays) * gone).toFixed(3));   // (what is under the hero's foot, its reflection, goes on into the top of Projects, its waterline under the nav bar. Anything it loses, it loses as that passes under there: any sooner and a line would show)
     if (below.style.opacity !== sunk) below.style.opacity = sunk;
     const by = give ? `0 ${-give}px` : '';
@@ -367,7 +368,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // The track as tall as the window while docked, or its own height, whatever is on the screen staying where it is
   function fold() {
     const past = Math.max(0, scrollY - END());
-    track.style.height = docked ? `${innerHeight}px` : '';
+    track.style.height = docked ? `${screenHigh()}px` : '';
     wasEnd = END(); if (Math.abs(scrollY - wasEnd - past) > 0.5) scrollTo({ top: wasEnd + past, behavior: 'instant' });
   }
   const over = () => (hero || !SETTINGS.hero ? 'hero' : 'waits');   // (the plane, once it is there: the hero's own takes over; or, that still to come, it hovers on and waits)
@@ -412,7 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
     flyer?.set('hero'); dock(true); render(forming.q); land();
     let last = performance.now();
     requestAnimationFrame(function step(now) {
-      at = Math.min(ms, at + Math.max(0, now - last) * Math.max(forming.rate, 1 + 2.5 * clamp01(scrollY / innerHeight / 0.15)));   // (left early, the rest comes in up to 3.5 times as fast: whole before it is out of sight, its reflection too)
+      at = Math.min(ms, at + Math.max(0, now - last) * Math.max(forming.rate, 1 + 2.5 * clamp01(scrollY / screenHigh() / 0.15)));   // (left early, the rest comes in up to 3.5 times as fast: whole before it is out of sight, its reflection too)
       last = now; forming.q = q();
       if (at < ms) { render(forming.q); requestAnimationFrame(step); return; }
       const f = forming.then; forming = null; ground(); render(1); document.body.classList.remove('is-moving'); f?.();
@@ -426,7 +427,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const parts = [...next.querySelectorAll('.part')];
   let on = 0, spot = [0, 0];   // the section it rests in, or is on its way to, and from where to where it can stand there
   let pos = 0, speed2 = 0, aim = 0, stiff = 8, moving = false, load = 0, loaded = 0, held = false, tail = null, then = null, settling = 0;   // (load: how far it has been scrolled against the hold; tail: what is left of the flick that got it going)
-  function sections() {
+  function sections() {   // (by the window as it is now: a phone's bars gone, it shows more)
     const end = document.documentElement.scrollHeight - innerHeight, y = scrollY;
     const list = [[0, Math.max(0, sky.place().h - innerHeight)], ...parts.map((el) => { const r = el.getBoundingClientRect(), t = Math.round(r.top + y); return [Math.min(end, t), Math.max(Math.min(end, t), Math.round(Math.min(end, t + r.height - innerHeight)))]; })];
     if (end > list.at(-1)[1] + 1) list.push([end, end]);   // (the footer, under the last)
@@ -470,7 +471,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // is there more of this section to see that way, before its end? (px)
   function room(way) { spot = sections()[on]; return moving ? 0 : way > 0 ? spot[1] - scrollY : scrollY - spot[0]; }
   function wheel(e) {
-    const d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? innerHeight : 1), way = Math.sign(d), big = Math.abs(d), now = performance.now();
+    const d = e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? screenHigh() : 1), way = Math.sign(d), big = Math.abs(d), now = performance.now();
     if (!SETTINGS.snap) { moving = false; then = null; return; }
     if (e.ctrlKey || !d || Math.abs(e.deltaX) > big) return;   // (a pinch on a trackpad; a stroke sideways)
     // What is left of the flick that let go doesn't count towards the next hold: a trackpad goes on sending that for a second or more, fading evenly. Whatever
@@ -478,7 +479,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (tail && (now - tail.last > 180 || way !== tail.way)) tail = null;
     if (tail) {
       tail.last = now;
-      const rising = now - tail.from < 250, near = !moving || Math.abs(pos - aim) < innerHeight * 0.12;
+      const rising = now - tail.from < 250, near = !moving || Math.abs(pos - aim) < screenHigh() * 0.12;
       if (rising && big >= tail.top) { tail.top = big; tail.at = now; }
       if (rising || !near || big <= tail.top * Math.exp(-(now - tail.at) / 350) * 1.3 + 6) { e.preventDefault(); return; }
       tail = null;
@@ -628,18 +629,28 @@ document.addEventListener('DOMContentLoaded', () => {
     if (docked) { clearTimeout(settling); settling = setTimeout(settle, 140); }
   }, { passive: true });
   // A new size (a tablet turned round): the scroll distance changes with it, so stay where the page was: at the hero, or as far into the next section.
-  let wasEnd = END(), wasWide = innerWidth;
-  addEventListener('resize', () => {
+  // While a window is dragged what takes long to draw is only stretched to fit, and drawn once it holds still. (Drawn at every step it took 70 to 80 ms each time: Rishav, 2026-12-30: "things are resizing")
+  let wasEnd = END(), wasWide = innerWidth, wasSize = '', stills = 0;
+  const size = () => `${document.documentElement.clientWidth}x${screenHigh(true)}x${devicePixelRatio}`;
+  function resized(rough) {
     const turned = innerWidth !== wasWide, inside = moving ? 0 : Math.max(0, scrollY - spot[0]);
-    if (docked) track.style.height = `${innerHeight}px`;
-    measure();
+    if (docked) track.style.height = `${screenHigh()}px`;
+    const left = measure(rough);
     wasEnd = END(); wasWide = innerWidth;
     if (docked && !playing) { spot = sections()[on] || spot; moving = false; load = 0; put(turned ? spot[0] : Math.min(spot[1], spot[0] + inside)); render(progress()); }   // (still in the same section)
+    clearTimeout(stills); if (left) stills = setTimeout(resized, 140, false);
+  }
+  addEventListener('resize', () => {
+    const now = size(); if (now === wasSize) return;   // (only a phone's own bars, coming or going: nothing moves)
+    wasSize = now; resized(true);
   });
-  document.fonts.ready.then(measure);
+  // The name and the title wait for their letters (never longer than 1.5 s): shown in another font first, they changed width when their own came
+  const letters = () => { measure(); document.body.classList.add('lettered'); };
+  Promise.race([Promise.all(['600 40px "Baloo 2"', '600 18px "Nunito Sans"'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 1500))]).then(letters, letters);
+  document.fonts.ready.then(() => measure());
   if (SETTINGS.hero) {
     const js = document.createElement('script');
-    js.src = 'hero-options.js';
+    js.src = `hero-options.js${window.CODE}`;
     const without = () => { loading = false; if (queued) play(true); };   // a picture or the script failed: the page works without the hero
     js.onerror = without;
     js.onload = async () => {
@@ -660,5 +671,5 @@ document.addEventListener('DOMContentLoaded', () => {
     };
     document.head.append(js);
   }
-  measure();
+  wasSize = size(); measure(); document.body.classList.add('set');   // (set: everything is in its place, and can show)
 });
