@@ -160,7 +160,8 @@ Rishav's name (2026-12-25) for the changes to everything but the hero. The hero'
 
 ## Decisions
 
-- 2026-12-30, night, after going live as c1f7baa (Rishav; with Claude; uncommitted, awaiting Rishav's review):
+- 2026-12-30, night, after 44948c2 (Rishav; with Claude; uncommitted, awaiting Rishav's review): Pashupatinath's wall beside the stairs longer, fading out where Annapurna's right edge does (made in `../migration-hero`). Wide screens only: the wide pictures rendered again; phones and upright tablets keep theirs, and `PHONE_QUERY` in `tools/phone-side.mjs` asks for the short wall whenever they are rendered again.
+- 2026-12-30, night, after going live as c1f7baa (Rishav; with Claude; live as 44948c2):
   - "Lower the plane", then "a bit higher than that" and "a touch higher": `PLANE.over` in `plane.js` [-0.001, 0.021] (was [0.012, 0.034]; [-0.024, -0.001] was too low): it hovers in the open dawn between the two ranges, clear of both. Phones: a little lower too.
   - The water's far edge in the middle 11 units lower (`../migration-hero`, `PACIFIC.horizon`); the wide pictures rendered again, the phones' do not have it.
   - Phones and upright tablets: the moon and the sun go round an **oval** (`WHEEL`, `hang()`, `round()` in `hero-options.js`), no longer a circle with its foot in the middle: they set and rise far apart, about 15% in from each side ("so that they both aren't coming out / going in from and to the same spot"). Where they rest is unchanged. To try: `?sets=` (how far in they cross the mountains), `?out=` (how far the oval bulges), `?meets=`, `?under=`.

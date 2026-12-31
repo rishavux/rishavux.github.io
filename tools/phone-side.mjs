@@ -50,7 +50,7 @@ const settings = {
     if (g.pacific) g.pacific.hidden = 1;`,
 };
 
-export const PHONE_QUERY = 'waterGap=0&eastMelt=0&mountainFade=0';   // (mountainFade: Shasta's and Diablo's left ends melt into the dawn on a wide screen only, Rishav, 2026-12-25)
+export const PHONE_QUERY = 'waterGap=0&eastMelt=0&mountainFade=0&pashushapes.wallEast=950&pashushapes.eastPlain=-867';   // (the last two: Pashupatinath's wall as long as it was; the longer one is for wide screens only, Rishav, 2026-12-30)   // (mountainFade: Shasta's and Diablo's left ends melt into the dawn on a wide screen only, Rishav, 2026-12-25)
 
 export function dress(url, text, side) {
   const file = new URL(url).pathname.split('/').pop();
