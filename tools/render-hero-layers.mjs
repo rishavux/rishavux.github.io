@@ -125,7 +125,8 @@ try {
   const fade = SIDE === 'day' ? {} : { fog: 'linear-gradient(to right, transparent 49%, #000 64%)', swayambhu: 'linear-gradient(to right, #000 27%, transparent 34%)' };
   Object.assign(fade, river);
   // (and the hills' foot on a wide screen, where the sky under it is paler than they are: each fades out softly, but the three together ended in a level edge over the river)
-  const FOOT = 'linear-gradient(to bottom, #000 285px, rgb(0 0 0 / .93) 305px, rgb(0 0 0 / .8) 325px, rgb(0 0 0 / .68) 345px, rgb(0 0 0 / .58) 360px, rgb(0 0 0 / .5) 375px, rgb(0 0 0 / .4) 390px, rgb(0 0 0 / .2) 402px, transparent 413px)';
+  const DOWN = 13;   // (how much lower the foothills stand since they came down a tad, 2026-12-30: LOWER.hills in ../migration-hero/mountains.js, times the sides' scale)
+  const FOOT = `linear-gradient(to bottom, ${[['#000', 285], ['rgb(0 0 0 / .93)', 305], ['rgb(0 0 0 / .8)', 325], ['rgb(0 0 0 / .68)', 345], ['rgb(0 0 0 / .58)', 360], ['rgb(0 0 0 / .5)', 375], ['rgb(0 0 0 / .4)', 390], ['rgb(0 0 0 / .2)', 402], ['transparent', 413]].map(([c, y]) => `${c} ${y + DOWN}px`).join(', ')})`;
   if (!SIDE) Object.assign(fade, { hills1: FOOT, hills2: FOOT, hills3: FOOT });
   const boxes = [];
   let total = 0;

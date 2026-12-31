@@ -13,15 +13,15 @@ const settings = {
     if (g.midhills) Object.assign(g.midhills, { fadeFrom: 499, fadeTo: 500 });
     if (g.sides) g.sides.haze.hidden = 1;
     if (g.lights) Object.assign(g.lights, { fadeFrom: 600, fadeTo: 700 });
-    // Pashupatinath at the right, which the dawn lights on a wide screen, lit by its own lamps instead (Rishav, 2026-12-22): [x, y, rx, ry, colour]
+    // Pashupatinath at the right, which the dawn lights on a wide screen, lit by its own lamps instead (Rishav, 2026-12-22): [x, y, rx, ry, colour, 1: on the ground, the landmark they go with] (lights.js)
     if (g.lights) {
       g.lights.rows.push(
-        { from: 429.2, to: 429.2, y: 476.4, n: 1, size: 1.6 }, { from: 457.6, to: 457.6, y: 476.4, n: 1, size: 1.6 },   // a lamp on each post at the foot of the stairs
-        { from: 393, to: 427, y: 406.6, n: 5, size: 0.62 });                                                            // and a few along the golden temple's step
+        { on: 'pashupatinath', from: 429.2, to: 429.2, y: 476.4, n: 1, size: 1.6 }, { on: 'pashupatinath', from: 457.6, to: 457.6, y: 476.4, n: 1, size: 1.6 },   // a lamp on each post at the foot of the stairs
+        { on: 'pashupatinath', from: 393, to: 427, y: 406.6, n: 5, size: 0.62 });                                                            // and a few along the golden temple's step
       g.lights.pools.push(
-        [424, 388, 74, 40, '#d08040'], [424, 347, 52, 24, '#a8642c'],   // the golden temple's walls and the undersides of its two roofs
-        [443.4, 430, 32, 32, '#c07434'], [443.4, 458, 26, 44, '#c07434'],   // the gate, its lamp's light falling down the stairs
-        [443.4, 478, 62, 34, '#d08040']);                                 // the foot of the stairs, the wall either side and the steps before it
+        [424, 388, 74, 40, '#d08040', 0, 'pashupatinath'], [424, 347, 52, 24, '#a8642c', 0, 'pashupatinath'],   // the golden temple's walls and the undersides of its two roofs
+        [443.4, 430, 32, 32, '#c07434', 0, 'pashupatinath'], [443.4, 458, 26, 44, '#c07434', 0, 'pashupatinath'],   // the gate, its lamp's light falling down the stairs
+        [443.4, 478, 62, 34, '#d08040', 0, 'pashupatinath']);                                 // the foot of the stairs, the wall either side and the steps before it
     }
     if (g.pashushapes?.light) g.pashushapes.light.dawn = 0;
     if (g.lighting) {
