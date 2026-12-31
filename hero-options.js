@@ -72,7 +72,13 @@ window.heroOptions = async ({ ease, sky, out }) => {
   // their left side, so that the opening screen has its night (Rishav: "a sense of day and night in the initial screen before scrolling").
   // ?opening=0: neither, as before
   const STARS = [0.26, 0.48], OPENING = trial('opening', 1), ORBS = trial('orbs', 0);   // (ORBS: the moon and the sun on wide screens as well; phones only, says Rishav, 2026-12-27)
-  const put = (el, transform, opacity = 1) => { el.style.transform = transform; el.style.opacity = String(opacity); el.style.visibility = opacity > 0.001 ? 'visible' : 'hidden'; };
+  // (only what changes is written: most pieces stand still for most of the way. unput: forget what was written, where something else has cleared an element's styles)
+  const wrote = new WeakMap(), unput = (el) => wrote.delete(el);
+  const put = (el, transform, opacity = 1) => {
+    let was = wrote.get(el); if (!was) wrote.set(el, was = {});
+    if (was.transform !== transform) el.style.transform = was.transform = transform;
+    if (was.opacity !== opacity) { was.opacity = opacity; el.style.opacity = String(opacity); const seen = opacity > 0.001 ? 'visible' : 'hidden'; if (was.seen !== seen) el.style.visibility = was.seen = seen; }
+  };
   function drawStars(u) {
     const w = S.view, h = S.top + S.height * (S.phone ? 0.36 : 0.42), dpr = Math.min(2, devicePixelRatio || 1);
     stars.width = w * dpr; stars.height = h * dpr; stars.style.width = `${w}px`; stars.style.height = `${h}px`;
@@ -237,7 +243,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     svg(P.front, 'pyre-front');
     const sparks = box(P.sparks, 'pyre-sparks');
     svg(P.sparks, 'pyre-spark', sparks); if (MOTION) svg(P.sparks, 'pyre-spark later', sparks);
-    groups.push({ el: base, set: (go) => lamps.classList.toggle('moving', go) });
+    groups.push({ el: base, of: 0, set: (go) => lamps.classList.toggle('moving', go) });
     if (A.river) river(A.river);
     // the Bay Bridge's traffic: tiny cars on its top deck, five lanes, all one way, off to San Francisco, as on the real bridge (Rishav, 2026-12-26;
     // they ran both ways), at a steady speed (so slower to the eye far off), each lane a little faster or slower than the next, fading
@@ -258,7 +264,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
         }
       });
       traffic = { T, cars };
-      groups.push({ el: spot, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
+      groups.push({ el: spot, of: 1, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
     }
     // the ferry: once the hero has arrived it comes in from off the right edge and crosses the near water in a straight line
     // and under the Bay Bridge; a little later the next one comes in from the right. Its wake trails
@@ -281,7 +287,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
       ferry = { F, parts };
       const spot = document.createElement('i'); spot.className = 'ferry-spot'; run.append(spot);   // (its lane, to know when it's on screen)
       spot.style.cssText = `left:${X(FERRY_WAY.to)}%;top:${Y(F.at[1] - 2.4)}%;width:${((100 - FERRY_WAY.to) / C.width) * 100}%;height:${(4 / C.height) * 100}%`;
-      groups.push({ el: spot, set: (go) => {
+      groups.push({ el: spot, of: 1, set: (go) => {
         if (go && !run.style.maskComposite) {   // (set once it first moves, as the fog's)
           for (const k of ['maskImage', 'webkitMaskImage']) run.style[k] = `linear-gradient(#000, #000), url("${BRIDGE.src}")`;
           run.style.maskComposite = 'subtract, add'; run.style.webkitMaskComposite = 'source-out, source-over';
@@ -341,7 +347,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     box.style.maskImage = box.style.webkitMaskImage = `linear-gradient(90deg, #000 ${R.fade[0]}%, rgb(0 0 0 / .5) ${(R.fade[0] + R.fade[1]) / 2}%, transparent ${R.fade[1]}%), linear-gradient(#000 ${n(100 / R.run)}%, transparent)`;
     box.style.maskComposite = 'intersect'; box.style.webkitMaskComposite = 'source-in';
     lamps.prepend(box);
-    groups.push({ el: box, set: (go) => box.classList.toggle('flowing', go) });
+    groups.push({ el: box, of: 0, set: (go) => box.classList.toggle('flowing', go) });
   }
   // the fog over the Bay: a second copy of its picture (already loaded for the arrival) drifting in from the ocean side as it
   // thickens, then thinning away, over and over. Kept behind Twin Peaks and the city by a mask made of their own pictures,
@@ -364,7 +370,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     fog.style.maskRepeat = fog.style.webkitMaskRepeat = 'no-repeat';
     placeFog();
   };
-  groups.push({ el: fog, waits: true, set: (go) => { go = go && Boolean(fogOf); if (go && !fog.style.maskComposite) fogMask(); fog.classList.toggle('drifting', go); } });
+  groups.push({ el: fog, of: 1, waits: true, set: (go) => { go = go && Boolean(fogOf); if (go && !fog.style.maskComposite) fogMask(); fog.classList.toggle('drifting', go); } });
   await Promise.all(loads);
   stage.append(lamps, life);
   const warm = make('div', 'warm');   // (over the land)
@@ -385,7 +391,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     ends.forEach(({ end, run }, i) => {
       end.style.display = run.style.display = land ? '' : 'none'; if (!land) return;
       const w = S.x + S.w * HIGH[i], left = i ? S.view - w : 0, top = S.top + S.height * FROM[i], h = S.h - top;
-      const W = Math.round(w / 2), H = Math.round(h), ctx = [end, run].map((c) => { c.width = W; c.height = H; c.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px`; return c.getContext('2d', { willReadFrequently: true }); });
+      const W = Math.round(w / 2), H = Math.round(h), ctx = [end, run].map((c) => { c.width = W; c.height = H; c.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px`; unput(c); return c.getContext('2d', { willReadFrequently: true }); });
       const from = sky.canvas, kx = from.width / S.view, ky = from.height / (S.h + sky.drop());
       ctx[0].drawImage(from, left * kx, (top + sky.drop()) * ky, w * kx, h * ky, 0, 0, W, H);
       // each row's colour at the hero's edge, averaged (see-through as it is there)
@@ -514,7 +520,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     // where each point is seen: upside down, and moved by the ripples, long and level, larger toward the viewer, none at the waterline
     const at = new Int32Array(W * H), up = Math.max(1, Math.round(S.lap * k)), unit = high / 480;   // (unit: one of the hero's own px)
     for (let y = 0; y < H; y++) {
-      if (y % 60 === 59) { await pause(); if (gone()) return; }
+      if (y % 24 === 23) { await pause(); if (gone()) return; }
       const d = y / unit, near = 1 + d / 90, size = RIPPLE * unit * ease(0, 60, d) * near, row = Math.log(1 + d / 90) * 90;   // (row: so they widen with depth)
       for (let x = 0; x < W; x++) {
         const u = x / unit / near, wave = Math.sin(row * 0.9 + 2.2 * Math.sin(u * 0.045 + row * 0.05)) * 0.6 + Math.sin(row * 2.1 + 1.7 * Math.sin(u * 0.083 - row * 0.11) + 2) * 0.4;
@@ -534,7 +540,9 @@ window.heroOptions = async ({ ease, sky, out }) => {
         for (let x = 0; x <= W; x++) sum[x] = 0;
         for (let x = 0; x < W; x++) { let v = 0; for (let y = 1; y <= foot; y++) v += D[((H - 1 - y) * W + x) * 4 + ch]; sum[x + 1] = sum[x] + v / foot; }
         for (let x = 0; x < W; x++) { const lo = Math.max(0, x - wide), hi = Math.min(W, x + wide + 1); own[x] = hue.data[x * 4 + ch] = (sum[hi] - sum[lo]) / (hi - lo); hue.data[x * 4 + 3] = 255; }
+        await pause(); if (gone()) return;
         for (let p = 0; p < W * H; p++) a[p] = D[at[p] + ch];
+        await pause(); if (gone()) return;
         for (let n = 0; n < 4; n++) { blur(n % 2); await pause(); if (gone()) return; }
         for (let y = 0, p = 0; y < H; y++) { const o = over(y / high); for (let x = 0; x < W; x++, p++) O[p * 4 + ch] = a[p] + (own[x] - a[p]) * o + Math.random(); }
       }
@@ -563,7 +571,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   // draws the reflections that are missing or of another size, the side on show first
   async function reflect() {
     if (reflect.on) return; reflect.on = true;
-    for (let key; (key = (S.phone ? [sky.light().side ? 'day' : 'night', 'night', 'day'] : ['wide']).find((n) => sets[n]?.ready && mirrors[n]?.now !== sized()));) { mirrors[key] ||= {}; await mirror(key); }
+    for (let key; (key = (S.phone ? [sky.light().side ? 'day' : 'night', 'night', 'day'] : ['wide']).find((n) => shown.includes(sets[n]) && mirrors[n]?.now !== sized()));) { mirrors[key] ||= {}; await mirror(key); }
     reflect.on = false;
   }
   if (!MOTION) for (const e of [lamps, life]) e.classList.add('still');
@@ -576,7 +584,9 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const on = MOTION && arrived && !document.hidden;
     if (!on) { clearTimeout(settled); settled = 0; } else if (!settled) settled = setTimeout(() => { settled = -1; moving(); }, 900);
     // (the fog, whose mask takes a moment to make, only starts once night has finished turning to day)
-    for (const g of groups) g.set(on && seen.get(g.el) !== false && !(g.waits && (settled !== -1 || (sky.place().phone && !sky.light().still))));
+    // (of: whose it is, Kathmandu's or the Bay's: on phones, as one side turns into the other, only while there is any of it to see. The Bay's cars and ferry ran all through the night's going)
+    const l = sky.place().phone ? sky.light() : null;
+    for (const g of groups) g.set(on && seen.get(g.el) !== false && !(l && g.of !== undefined && !l.life[g.of]) && !(g.waits && (settled !== -1 || (sky.place().phone && !sky.light().still))));
   };
   document.addEventListener('visibilitychange', moving);
 
@@ -624,15 +634,15 @@ window.heroOptions = async ({ ease, sky, out }) => {
       return { transform: `translate(${dx}px, 0px) scale(${unit * (1 + q.wake * 0.18)}, ${unit * (1 + q.wake * 0.28)})`, opacity: +(shown * 0.6 * (1 - q.wake / WAKE) ** 1.2).toFixed(3) };
     };
     const lag = (q) => (q.wake === undefined ? 0 : (1.1 + q.wake * 1.0) * 1.3 / W.speed);   // (how many seconds behind the boat each piece of its wake is: as far behind at any speed)
-    const step = 0.25, mod = (t) => ((t % loop) + loop) % loop;
+    // (a straight line at one speed, then its last bit fading: these few moments say all of it. It was one every quarter of a second, 350 for each of the seven pieces, a tenth of a second's work on a phone)
+    const times = [0, Math.max(0, travel - W.fade / W.speed), travel, loop], mod = (t) => ((t % loop) + loop) % loop;
     // (with motion off it rests where it was drawn before, in front of Alcatraz, its wake behind it)
     // (with motion, the first one starts with its bow W.enter in from the right edge; `ahead`: how far its bow is ahead of hx)
     const ahead = hx - parseFloat(F.box.match(/left:([\d.]+)/)[1]);
     const start = MOTION ? (W.from - (right - W.enter + ahead)) / W.speed : (W.from - hx) / W.speed;
     for (const q of parts) {
       if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - FERRY_BOX.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - FERRY_BOX.top) / 100) * S.full - 3}px`; }
-      const keys = [];
-      for (let t = 0; t <= loop + 1e-6; t += step) keys.push(frame(at(Math.min(t, loop)), q));
+      const keys = times.map((t) => ({ offset: t / loop, ...frame(at(t), q) }));
       const was = q.anim, running = was && was.playState === 'running', time = was ? was.currentTime : mod(start - lag(q)) * 1000;
       was?.cancel();
       q.anim = q.el.animate(keys, { duration: loop * 1000, iterations: Infinity, easing: 'linear' });
@@ -650,10 +660,12 @@ window.heroOptions = async ({ ease, sky, out }) => {
     shown = keys.map((k) => sets[k]).filter((s) => s?.ready);
     const foggy = shown.find((s) => s.boxes.fog); if (foggy) fogFrom(foggy);
     name();
-    for (const k of keys) if (!sets[k]) load(k).then(() => { layout(); render(last); }, () => {});
+    for (const k of keys) if (!sets[k]) load(k).then(whole).then(() => { layout(); render(last); }, () => {});
   }
+  // (a phone's other side, still on its way when the hero set off, is only put in its place once the hero is whole: in the middle of the arrival it cost several frames at once)
+  const whole = () => new Promise((done) => (function look() { if (last > 0 && last < 1) setTimeout(look, 100); else done(); })());
   const name = () => stage.setAttribute('aria-label', S.phone ? (sky.light().side ? 'The San Francisco Bay by day, a plane over it' : 'Kathmandu at night, a plane over it') : 'Kathmandu at night on the left and the San Francisco Bay by day on the right, under one sky, a plane flying from the one to the other');
-  let side = null, still = true;
+  let side = null, still = true, living = '';
   let last = 0;   // (how far the arrival was, last drawn)
   // each moving piece's width and height, measured here (reading them while each frame is being written made the browser work out its styles again, up to 11 times a frame)
   // the low sun's light, the plane and the line in the sky
@@ -665,7 +677,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     line.style.top = `${((S.phone ? spots.y + spots.u * 3.8 : S.nav) + flies.y) / 2}px`;   // in the open sky over the plane: under the nav bar, or on a phone, under the moon or sun
   }
   // rough: the window is still being dragged: the whole hero as it stands, and its reflection, are only made larger or smaller; true if they were
-  let laid = null;   // (what it was last laid out for)
+  let laid = null, placed = '';   // (what it was last laid out for; and the cars' and the ferry's ways)
   function layout(rough) {
     const was = laid; S = sky.place();
     if (rough && was && was.phone === S.phone && !was.x && !S.x && (S.phone || sets.wide?.ready)) {
@@ -677,7 +689,8 @@ window.heroOptions = async ({ ease, sky, out }) => {
     laid = S; stage.style.scale = ''; choose();
     stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`;
     for (const s of shown) { s.size = {}; for (const n of [...SLIDE.map(([n]) => n), ...LANDMARKS]) if (s.L[n]) s.size[n] = [s.L[n].offsetWidth || 1, s.L[n].offsetHeight || 1]; }
-    placeCars(); placeFerry(); placeFog(); around();
+    const roads = `${S.view} ${S.w} ${S.full} ${S.x} ${S.phone}`; if (roads !== placed) { placed = roads; placeCars(); placeFerry(); }   // (not again when only the other side's pictures have come)
+    placeFog(); around();
     const now = `${S.view}x${S.w}x${S.h}x${S.top}${sets.wide?.ready}`;
     if (drawnFor !== now) { drawnFor = now; edges(); }
     for (const key of S.phone ? ['night', 'day'] : ['wide']) if (!mirrors[key]?.now) airy(key);
@@ -733,13 +746,15 @@ window.heroOptions = async ({ ease, sky, out }) => {
     // how lit the land is (phones, between night and day): each side's, on the finished hero, or on everything while it is still arriving
     const lamp = (v) => (l && v < 0.999 ? `brightness(${v.toFixed(3)})` : ''), dim = lamp(l?.lit), shine = (el, f) => { if (el.style.filter !== f) el.style.filter = f; };
     shine(stage, done ? '' : dim); shine(pool, sums ? '' : dim); stage.classList.toggle('melting', melts);   // (and its reflection with it: faded out instead, it stayed blue while the land glowed, with an edge between them)
+    // (while the light changes: what is dimmed says so beforehand, so that it is the graphics card that dims it; otherwise the browser sorted out all its layers again on every frame)
+    const turning = Boolean(l && !l.still); for (const el of [stage, pool, plane]) if (el.classList.contains('turning') !== turning) el.classList.toggle('turning', turning);
     for (const set of shown) {
       const { L, R, size, box, stack } = set, day = set === sets.day;
       if (l) {   // (the side not on show stands off the screen, ready; from the first moment of the turn it is on it, all but invisible)
         const away = l.still && l.side !== +day;
         put(box, `translateX(${day ? (away ? 0 : -pan) : away ? -S.w : 0}px)`, melts ? Math.max(READY, much(day)) : l.side === +day || l.still ? 1 : READY);
         shine(box, done && !away ? lamp(l.land[+day]) : '');
-      } else if (box.style.transform) { box.style.transform = box.style.opacity = box.style.visibility = ''; shine(box, ''); }
+      } else if (box.style.transform) { box.style.transform = box.style.opacity = box.style.visibility = ''; unput(box); shine(box, ''); }
       box.classList.toggle('both', both); stack.style.opacity = both ? String(1 - over) : '';
       // the water and the haze over it, with the light in the middle, first
       ['water', 'haze'].forEach((n) => L[n] && piece(L[n], 'none', wet));
@@ -778,13 +793,14 @@ window.heroOptions = async ({ ease, sky, out }) => {
     nightPlane.style.opacity = l ? String(1 - l.day) : '0';
     shine(plane, lamp(0.45 + 0.55 * (l?.lit ?? 1)));   // (darker with the land, once the moon has set)
     if (l && side !== l.side) { side = l.side; name(); }
-    if (arrived !== (q >= 0.999) || (l && still !== l.still)) { still = l ? l.still : true; arrived = q >= 0.999; moving(); }
+    const lives = l ? l.life.map((v) => +(v > 0)).join('') : '';
+    if (arrived !== (q >= 0.999) || (l && still !== l.still) || living !== lives) { still = l ? l.still : true; arrived = q >= 0.999; living = lives; moving(); }
   }
   return {
     // for plane.js: where the plane hovers; how far it has swayed from there just now; whether it shows (false: also back to its middle, for the next time)
     hover: () => flies,
     drift: () => { const [i, b] = [...plane.querySelectorAll('i, b')].map((e) => new DOMMatrix(getComputedStyle(e).transform)); return { x: i.m41 + b.m41, y: i.m42 + b.m42, turn: Math.atan2(b.b, b.a), drawn: [...plane.querySelectorAll('s')].map((e) => { const { transform, opacity } = getComputedStyle(e); return { transform, opacity }; }) }; },
     aloft(v) { if (aloft === v) return; aloft = v; if (!v) for (const e of plane.querySelectorAll('i, b, s')) for (const a of e.getAnimations()) a.currentTime = 0; },
-    layout, render, prepare, has: (side) => Boolean(sets[side ? 'day' : 'night']?.ready),
+    layout, render, prepare, has: (side) => shown.includes(sets[side ? 'day' : 'night']),
   };
 };

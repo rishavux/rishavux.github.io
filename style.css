@@ -201,7 +201,10 @@ body { background: #0B0F2C; }   /* the next section's colour */
   .scene { background-image: linear-gradient(#0c1238, #0c1238); }
   .field canvas { display: none; }   /* (a phone's is a plain gradient) */
   .phone-sky { display: block; }
-  .phone-sky > * { opacity: 0; will-change: opacity; pointer-events: none; }
+  .phone-sky > * { opacity: 0; will-change: transform, opacity; pointer-events: none; }   /* (both: they rise with the sky too, and without the first the browser sorted out all its layers again on every frame) */
+  .nav-shade { will-change: opacity; }
+  .tone { position: absolute; inset: 0; will-change: opacity; pointer-events: none; }   /* (night, day, and the dark between, each painted once: hero-sky.js) */
+  .below .tone { top: 2px; }   /* (as .below's own colour: see there) */
   .phone-sky .foot { position: fixed; left: 0; width: 100%; }   /* the opening screen's own colours for the lower sky (PHONE_SKY.rest in hero-sky.js) */
   .phone-sky .dusk { position: fixed; inset: 0 0 auto; height: var(--area); background: #01020a; }
   .phone-sky .glow { position: fixed; background: radial-gradient(closest-side, rgb(255 190 110 / 0.95), rgb(255 140 84 / 0.72) 24%, rgb(226 98 112 / 0.42) 50%, rgb(122 78 150 / 0.16) 76%, rgb(122 78 150 / 0)); }

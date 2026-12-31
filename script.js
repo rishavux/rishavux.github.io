@@ -106,6 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const SLOWS = 0.2;   // (from when on, in screens scrolled)
   let sinks = 0, lags = 0;   // (sinks: how far on the page is when the hero's foot, and the sky's ground behind it, have gone under the nav bar; lags: how much less than the page the scene moves on the way to Projects, px)
   function measure(rough = false) {   // (rough: the window is still being dragged; true if what takes long to draw was only stretched to fit)
+    went(); tracked();
     if (forming) flyer?.set('hero');
     const air = flight && !forming && { way: flight.way, at: flight.at() };   // (a new size while it moves: on from the same moment, along the new way)
     ground();
@@ -211,9 +212,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ── How far the scroll has got (0 → 1) ── */
-  const END = () => track.offsetHeight - screenHigh();   // where the hero is all in; past it the page scrolls by hand into the next section
+  // Where the page is and where the hero is all in are remembered, not asked for: asked in the middle of a frame, once things had been moved, the browser worked out all its styles
+  // again there and then, two or three times a frame (a third of a phone's work as night turned to day, 2026-12-30). After anything that scrolls the page: went(); that changes the track: tracked()
+  let page = 0, ends = 0;
+  const went = () => { page = scrollY; }, tracked = () => { ends = track.offsetHeight - screenHigh(); };
+  const END = () => ends;   // where the hero is all in; past it the page scrolls by hand into the next section
+  // While the move plays, how far it has got is only counted (played): all there is to see hangs on that, none of it on the page's own scroll, which follows once, at the end
+  let played = 0;
+  const reached = () => (playing ? played : page);
   function progress() {
-    return docked ? (forming ? forming.q : 1) : clamp01(scrollY / END() / SETTINGS.dockAt);
+    return docked ? (forming ? forming.q : 1) : clamp01(reached() / END() / SETTINGS.dockAt);
   }
 
   // Where the photo and the name are at a given p: their centres, sizes and the arm between them
@@ -246,7 +254,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // that sky's colours along, a little see-through, what passes under it diffused (Rishav, 2026-12-24). On a phone it is there behind the open menu too.
   let glassy = '', inked = '';
   function tint() {
-    const at = heavens ? heavens.orb() : { top: sky.place().nav + 60, size: 40 }, room = at.top - sky.place().nav, past = scrollY - END();   // (room: how far under the bar the moon or the sun hangs; past: how far they have come up)
+    const at = heavens ? heavens.orb() : { top: sky.place().nav + 60, size: 40 }, room = at.top - sky.place().nav, past = reached() - END();   // (room: how far under the bar the moon or the sun hangs; past: how far they have come up)
     const from = Math.max(0, room - 1.15 * at.size), much = ease(from, Math.max(from + 0.6 * at.size, room - 0.15 * at.size), past).toFixed(3);   // (it comes with their glow, never before the page moves, and is whole as they touch the bar: any later, and the sun's glow washed the links out)
     if (much !== glassy) { glassy = much; glass.style.setProperty('--much', much); glass.classList.toggle('on', much > 0); }
     const { paint, solid } = sky.glass(), sheet = (menu.matches && solid) || '';
@@ -261,7 +269,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // the hero's area, the sections under it and the footer, for how far the page has scrolled and how much it gives
   function stand() {
     // (the hero, the sky and the reflection are one piece, which goes up a little slower than the page, so more of the reflection is still there under the nav bar)
-    const past = Math.max(0, scrollY - END()), gone = ease(sinks, screenHigh(), past), sceneAt = `translate3d(0, ${(SETTINGS.stays * lags * ease(SLOWS * screenHigh(), screenHigh(), past) - past - give).toFixed(2)}px, 0)`;
+    const past = Math.max(0, reached() - END()), gone = ease(sinks, screenHigh(), past), sceneAt = `translate3d(0, ${(SETTINGS.stays * lags * ease(SLOWS * screenHigh(), screenHigh(), past) - past - give).toFixed(2)}px, 0)`;
     if (scene.style.transform !== sceneAt) { scene.style.transform = sceneAt; sky.lifted(SETTINGS.stays * lags * ease(SLOWS * screenHigh(), screenHigh(), past) - past - give); }
     const sunk = String(+(1 - (1 - SETTINGS.stays) * gone).toFixed(3));   // (what is under the hero's foot, its reflection, goes on into the top of Projects, its waterline under the nav bar. Anything it loses, it loses as that passes under there: any sooner and a line would show)
     if (below.style.opacity !== sunk) below.style.opacity = sunk;
@@ -294,7 +302,8 @@ document.addEventListener('DOMContentLoaded', () => {
     heavens?.render(q); hero?.render(q);
     tint();
     const p = dockOf(q);
-    if (!flight) for (const [el, transform, opacity, inset] of places(p)) {   // (in flight, the browser has them)
+    if (!flight) for (const [el, transform, opacity, draws] of places(p)) {   // (in flight, the browser has them)
+      const inset = draws && draws.map((v) => `${v.toFixed(2)}px`).join(' ');
       if (el.style.transform !== transform) el.style.transform = transform;
       if (opacity !== undefined && el.style.opacity !== String(opacity)) el.style.opacity = String(opacity);
       if (inset !== undefined && el.style.inset !== inset) el.style.inset = inset;
@@ -324,7 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
       [photo, to(m.P, px - r, py - r, ps)],
       [name, to(m.N, nx - nw, ny - nh, ns)],
       [title, to(m.T, tx, ny + nh + lerp(m.under[0], m.under[1], size), ts)],
-      [box, 'none', 1, `${(m.draws[0] * size).toFixed(2)}px ${(m.draws[1] * size).toFixed(2)}px`],
+      [box, 'none', 1, [m.draws[0] * size, m.draws[1] * size]],
       [menu.matches ? menuBtn : nav, `translate(${(slideBy * (1 - arrive)).toFixed(3)}px, ${-navH / 2}px)`, Math.max(READY, arrive)],
       // the switch (phones): slides down off the foot of the screen as the scroll starts, and comes in beside the menu button, with it
       [sideBtn, p < 0.4 ? `translate(${m.side.x.toFixed(3)}px, ${(m.side.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)` : `translate(${(m.beside.x + slideBy * (1 - arrive)).toFixed(3)}px, ${m.beside.y.toFixed(3)}px)`, p < 0.26 ? 1 : p < 0.4 ? READY : Math.max(READY, arrive)],
@@ -349,8 +358,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if (a > 0) times.push(0);
     for (let i = 0; i <= STEPS; i++) times.push(a + (b - a) * i / STEPS);
     if (b < 1) times.push(1);
+    // (the title's box draws in by growing smaller on the way, and gets its own edges back at the end: drawn in by them, the page was laid out and the box painted again on every frame)
+    const drawn = ([y, x]) => `scale(${(1 - 2 * x / m.T.width).toFixed(5)}, ${(1 - 2 * y / m.T.height).toFixed(5)})`; box.style.inset = '0px';
     const at0 = places(p(0)), frames = at0.map(() => []);
-    for (const offset of times) places(p(offset)).forEach(([, transform, opacity, inset], i) => frames[i].push(inset !== undefined ? { offset, inset } : opacity === undefined ? { offset, transform } : { offset, transform, opacity }));
+    for (const offset of times) places(p(offset)).forEach(([, transform, opacity, draws], i) => frames[i].push(draws ? { offset, transform: drawn(draws) } : opacity === undefined ? { offset, transform } : { offset, transform, opacity }));
     const anims = at0.map(([el], i) => el.animate(frames[i], { duration: ms, fill: 'both' }));
     if (at) anims.forEach((x) => { x.currentTime = at; });
     if (flyer && SETTINGS.hero) flyer.fly(end > start, (at) => sky.shift(clamp01((start + (end - start) * at / ms) / END() / SETTINGS.dockAt)), ms, at, end > start || !hero ? null : hero.drift());
@@ -368,8 +379,9 @@ document.addEventListener('DOMContentLoaded', () => {
   // The track as tall as the window while docked, or its own height, whatever is on the screen staying where it is
   function fold() {
     const past = Math.max(0, scrollY - END());
-    track.style.height = docked ? `${screenHigh()}px` : '';
+    track.style.height = docked ? `${screenHigh()}px` : ''; tracked();
     wasEnd = END(); if (Math.abs(scrollY - wasEnd - past) > 0.5) scrollTo({ top: wasEnd + past, behavior: 'instant' });
+    went();
   }
   const over = () => (hero || !SETTINGS.hero ? 'hero' : 'waits');   // (the plane, once it is there: the hero's own takes over; or, that still to come, it hovers on and waits)
   function play(toEnd) {
@@ -383,8 +395,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!queued) { queued = true; const t0 = performance.now(); (function look() { if (hero.has(sky.side()) || performance.now() - t0 > 2500) { late = true; queued = false; play(true); late = false; } else setTimeout(look, 60); })(); }
       return;
     }
-    if (reduceMotion) { flyer?.set(toEnd ? over() : 'rest'); scrollTo(0, end); dock(toEnd); render(progress()); return; }   // (docked: or the sections below could not be scrolled to)
-    playing = true; arriving = toEnd; flick = { from: performance.now(), top: 0, at: 0, over: false };
+    if (reduceMotion) { flyer?.set(toEnd ? over() : 'rest'); scrollTo(0, end); went(); dock(toEnd); render(progress()); return; }   // (docked: or the sections below could not be scrolled to)
+    playing = true; played = scrollY; arriving = toEnd; flick = { from: performance.now(), top: 0, at: 0, over: false };
     const start = scrollY;
     const ms = hero ? (toEnd ? SETTINGS.form : SETTINGS.unform) : toEnd ? SETTINGS.down : SETTINGS.back;
     document.body.classList.add('is-moving');
@@ -394,11 +406,12 @@ document.addEventListener('DOMContentLoaded', () => {
     requestAnimationFrame(function step(now) {
       const t = clamp01((flight ? flight.at() : now - t0) / ms);
       if (toEnd && hero && t < 1 && t * ms >= Math.max(SETTINGS.early, SETTINGS.down, flyer ? flyer.FLY.in : 0)) { release(t * ms, start, end, ms); return; }   // (the browser's own clock for the move, so the landscape keeps in step with it)
-      scrollTo(0, start + (end - start) * t);
-      if (t === 1) { ground(); flyer?.set(toEnd ? over() : 'rest'); }
-      render(progress());   // same frame as the scroll, not one behind
+      played = start + (end - start) * t;
+      if (Math.abs(page - start) > 0.5 && t < 1) { scrollTo({ top: start, behavior: 'instant' }); went(); }   // (nothing else may scroll it meanwhile: a flick already under way)
+      if (t === 1) { scrollTo(0, end); went(); ground(); flyer?.set(toEnd ? over() : 'rest'); }
+      render(progress());
       if (t < 1) requestAnimationFrame(step);
-      else { playing = arriving = false; if (toEnd) { scrollTo(0, END()); dock(true); }
+      else { playing = arriving = false; if (toEnd) dock(true);
         if (toEnd) land();
         document.body.classList.remove('is-moving'); }
     });
@@ -413,7 +426,7 @@ document.addEventListener('DOMContentLoaded', () => {
     flyer?.set('hero'); dock(true); render(forming.q); land();
     let last = performance.now();
     requestAnimationFrame(function step(now) {
-      at = Math.min(ms, at + Math.max(0, now - last) * Math.max(forming.rate, 1 + 2.5 * clamp01(scrollY / screenHigh() / 0.15)));   // (left early, the rest comes in up to 3.5 times as fast: whole before it is out of sight, its reflection too)
+      at = Math.min(ms, at + Math.max(0, now - last) * Math.max(forming.rate, 1 + 2.5 * clamp01(page / screenHigh() / 0.15)));   // (left early, the rest comes in up to 3.5 times as fast: whole before it is out of sight, its reflection too)
       last = now; forming.q = q();
       if (at < ms) { render(forming.q); requestAnimationFrame(step); return; }
       const f = forming.then; forming = null; ground(); render(1); document.body.classList.remove('is-moving'); f?.();
@@ -433,7 +446,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (end > list.at(-1)[1] + 1) list.push([end, end]);   // (the footer, under the last)
     return list;
   }
-  function put(y) { scrollTo({ top: y, behavior: 'instant' }); stand(); tint(); }   // (the hero moves in the same frame as the page, not one behind)
+  function put(y) { scrollTo({ top: y, behavior: 'instant' }); went(); stand(); tint(); }   // (the hero moves in the same frame as the page, not one behind)
   function run() {
     if (moving) return;
     moving = true; pos = scrollY; speed2 = 0;
@@ -534,7 +547,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let turning = false, opened = false;
   function turnTo() {
     if (turning) return;
-    opened = !docked && scrollY < 2; sky.opened(opened);
+    opened = !docked && reached() < 2; sky.opened(opened);
     if (reduceMotion || (!hero && !opened)) { sky.turn(sky.side()); render(progress()); return; }
     turning = true;
     let last = performance.now();
@@ -549,7 +562,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   const choose = (side) => {
-    if (playing || side === sky.side() || (turning && opened && scrollY > 2)) return;
+    if (playing || side === sky.side() || (turning && opened && reached() > 2)) return;
     if (forming) { if (!forming.then) { forming.rate = 4; forming.then = () => choose(side); } return; }   // (the hero not whole yet: that first, quickly)
     sky.side(side); labelSide(); turnTo();
   };
@@ -602,7 +615,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (gone) touch.done = against(gone, true);
       return;
     }
-    if (!e.target.closest('a, button')) e.preventDefault();
+    // (a swipe that starts on the plane too: the browser scrolled the page along with it, against the move, a jitter. A tap may tremble a little and still be a tap)
+    if (e.cancelable && (!e.target.closest('a, button') || Math.abs(lastY - e.touches[0].clientY) > 6 || touchY === null)) e.preventDefault();
     if (touchY === null) return;
     const dy = touchY - e.touches[0].clientY;
     lastY = e.touches[0].clientY;
@@ -624,17 +638,19 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   addEventListener('scroll', () => {
+    went();
     if (playing || moving) return;   // play() and run() have already drawn this frame, for this very scroll position (drawing it twice cost time)
     render(progress());
     if (docked) { clearTimeout(settling); settling = setTimeout(settle, 140); }
   }, { passive: true });
   // A new size (a tablet turned round): the scroll distance changes with it, so stay where the page was: at the hero, or as far into the next section.
   // While a window is dragged what takes long to draw is only stretched to fit, and drawn once it holds still. (Drawn at every step it took 70 to 80 ms each time: Rishav, 2026-12-30: "things are resizing")
+  went(); tracked();
   let wasEnd = END(), wasWide = innerWidth, wasSize = '', stills = 0;
   const size = () => `${document.documentElement.clientWidth}x${screenHigh(true)}x${devicePixelRatio}`;
   function resized(rough) {
     const turned = innerWidth !== wasWide, inside = moving ? 0 : Math.max(0, scrollY - spot[0]);
-    if (docked) track.style.height = `${screenHigh()}px`;
+    if (docked) { track.style.height = `${screenHigh()}px`; tracked(); }
     const left = measure(rough);
     wasEnd = END(); wasWide = innerWidth;
     if (docked && !playing) { spot = sections()[on] || spot; moving = false; load = 0; put(turned ? spot[0] : Math.min(spot[1], spot[0] + inside)); render(progress()); }   // (still in the same section)

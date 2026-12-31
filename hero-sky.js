@@ -52,7 +52,7 @@ window.heroSky = ({ ease }) => {
   const GLASS = [0.7, 0.8], SHADE = [8, 24, 78, 0.38];
 
   const dayCanvas = document.getElementById('sky-day'), [ground, dusk, glow] = document.querySelectorAll('.phone-sky i'), navShade = document.querySelector('.nav-shade'), below = document.querySelector('.below'), field = document.querySelector('.field'), ground0 = field.querySelector('canvas'), scene = document.getElementById('scene'), foot = document.getElementById('contact'), theme = document.querySelector('meta[name="theme-color"]');
-  const rest = document.querySelector('.rest-shade'), canvas = document.getElementById('sky'), x = canvas.getContext('2d');
+  const rest = document.querySelector('.rest-shade'), canvas = document.getElementById('sky'), KEPT = { willReadFrequently: true }, x = canvas.getContext('2d', KEPT);   // (KEPT: in the page's own memory: the reflection is made from these skies, and fetched back from the graphics card they held a phone up for a sixth of a second, just as the hero set off)
   const linear = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), srgb = (v) => { v = Math.min(1, Math.max(0, v)); return v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055; };
   const lab = (hex) => {
     const [r, g, b] = [1, 3, 5].map((i) => linear(parseInt(hex.slice(i, i + 2), 16) / 255));
@@ -155,7 +155,7 @@ window.heroSky = ({ ease }) => {
   const bytes = (hex) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16)), mix = (a, b, t) => a.map((v, k) => v + (b[k] - v) * t);
   function skyAt(stops, y) { let i = 0; while (i < stops.length - 2 && y > stops[i + 1][0]) i++; return mix(bytes(stops[i][1]), bytes(stops[i + 1][1]), Math.min(1, Math.max(0, (y - stops[i][0]) / (stops[i + 1][0] - stops[i][0])))); }
   function drawPhone(canvas, stops) {
-    const x = canvas.getContext('2d'), tall = S.h + drop, units = tall / (S.w / 1080), H = Math.round(Math.min(720, tall)), PW = 188;
+    const x = canvas.getContext('2d', KEPT), tall = S.h + drop, units = tall / (S.w / 1080), H = Math.round(Math.min(720, tall)), PW = 188;
     canvas.width = PW; canvas.height = H; canvas.style.cssText += `;width:${S.view}px;height:${tall}px;top:${-drop}px`;
     const img = x.createImageData(PW, H);
     let o = 0;
@@ -224,6 +224,10 @@ window.heroSky = ({ ease }) => {
   // The opening screen's sky on a phone, all of it, as one gradient: behind Projects, About and the footer (Rishav, 2026-12-25: "the same gradient as it appeared in the
   // initial unscrolled state"). The same colours at the same heights as the canvas and .foot have there (see render())
   let painted = '';
+  // Phones: what lies behind all, under the hero's foot and over the opening screen's lower sky, by night, by day and in the dusk between: each painted once, and only faded one over
+  // the other as night turns to day. Painted anew in every colour between, they were the most a phone had to draw then: three screens of it, on every frame (2026-12-30)
+  const tones = [field, below, ground].map((el) => ['night', 'day', 'dark'].map((n) => { const i = document.createElement('i'); i.className = `tone ${n}`; return i; })), show = (el, v) => { if (el.style.display !== v) el.style.display = v; }, fade = (el, v) => { v = String(v); if (el.style.opacity !== v) el.style.opacity = v; };
+  [field, below, ground].forEach((el, i) => el.prepend(...tones[i]));
   function opening(day, dusk) {
     const u = 1080 / S.w, first = S.last - (S.h + drop) * u, high = Math.min(PHONE_SKY.night.stops[2][0], first + screenHigh() * u), marks = [first, ...PHONE_SKY.night.stops.map(([y]) => y).filter((y) => y > first && y < high), high];   // (in the hero's units: 60, where .foot takes over)
     const list = marks.map((y) => [y, skyAt(PHONE_SKY.night.stops, y), skyAt(PHONE_SKY.day.stops, y)]);
@@ -254,26 +258,34 @@ window.heroSky = ({ ease }) => {
       // went up and its reflection down into the next section, a glitch)
       canvas.style.transform = below.style.transform = `translateY(${shift(q)}px)`;
       if (!S.phone) { document.body.style.background = field.style.background = ''; below.style.background = scene.style.backgroundImage = 'none'; painted = '';   // (under the hero's foot, and its reflection, the opening screen's sky shows: .field)
-        rest.style.opacity = String(1 - ease(0.1, 0.42, q)); navShade.style.opacity = ''; return; }
+        tones.flat().forEach((t) => show(t, 'none')); rest.style.opacity = String(1 - ease(0.1, 0.42, q)); navShade.style.opacity = ''; return; }
       if (scene.style.backgroundImage) scene.style.backgroundImage = '';
       const l = light();
       dayCanvas.style.transform = canvas.style.transform; dayCanvas.style.opacity = String(l.day);
       // (below the horizon the sky darkens again, for the water; the opening screen, all sky, has colours of its own there, or a pale band shows across it.
       // They start from the sky's own colour, so nothing shows where they begin)
-      const down = PHONE_SKY.day.rest.map(([y, c], n, all) => `rgb(${mix(bytes(PHONE_SKY.night.rest[n][1]), bytes(c), l.day).map(Math.round).join(' ')}) ${((y - all[0][0]) / (S.last - all[0][0]) * 100).toFixed(2)}%`);
-      ground.style.transform = canvas.style.transform; ground.style.opacity = String(1 - ease(0.02, 0.16, q)); ground.style.background = `linear-gradient(${down.join(', ')})`;   // (gone by the time the hero's foot comes into sight, as its reflection has none of it)
+      ground.style.transform = canvas.style.transform; ground.style.opacity = String(1 - ease(0.02, 0.16, q));   // (gone by the time the hero's foot comes into sight, as its reflection has none of it)
       dusk.style.opacity = String(l.dusk); glow.style.opacity = String(Math.max(READY, l.glow)); glow.style.transform = `translateY(${((1 - ease(0, 0.25, q)) * sinks).toFixed(1)}px)`;   // (all but invisible, so they are ready)
       rest.style.opacity = '0'; navShade.style.opacity = String(l.day);
       // (what lies below turns with the sky, night's to day's, and goes dark with the land)
-      const key = `${l.day.toFixed(3)} ${l.dusk.toFixed(3)} ${screenHigh()} ${S.h} ${S.last}`;
+      const key = `${screenHigh()} ${S.h} ${S.last} ${S.w} ${S.view} ${drop}`;
       if (key !== painted) {
         painted = key;
-        const c = mix(SECTION[0], SECTION[1], l.day).map((v) => Math.round(v * (1 - l.dusk))).join(' '), ends = screenHigh() - S.h + 48, gone = screenHigh() * 0.6;   // (48: more than the page gives while the hero arrives)
-        document.body.style.background = `rgb(${c})`;
+        const ends = screenHigh() - S.h + 48, gone = screenHigh() * 0.6;   // (48: more than the page gives while the hero arrives)
         // under the reflection that colour goes on to the foot of the hero's screen, then melts away, and the sections' own sky (.field) is behind it
-        below.style.background = `linear-gradient(rgb(${c}) ${ends}px, ${Array.from({ length: 9 }, (_, n) => `rgb(${c} / ${(1 - ease(0, 1, (n + 1) / 9)).toFixed(3)}) ${Math.round(ends + (gone - 48) * (n + 1) / 9)}px`).join(', ')}) content-box`;
-        field.style.background = opening(l.day, l.dusk); foot.style.setProperty('--day', String(+(l.day * (1 - l.dusk)).toFixed(3)));   // (--day: how much shade the footer has behind its words, as that sky is pale at its foot)
+        const under = (c) => `linear-gradient(rgb(${c}) ${ends}px, ${Array.from({ length: 9 }, (_, n) => `rgb(${c} / ${(1 - ease(0, 1, (n + 1) / 9)).toFixed(3)}) ${Math.round(ends + (gone - 48) * (n + 1) / 9)}px`).join(', ')})`;
+        const down = (stops) => `linear-gradient(${stops.map(([y, c]) => `rgb(${bytes(c).join(' ')}) ${((y - stops[0][0]) / (S.last - stops[0][0]) * 100).toFixed(2)}%`).join(', ')})`;
+        [[opening(0, 0), opening(1, 0), '#000'], [under(SECTION[0].join(' ')), under(SECTION[1].join(' ')), under('0 0 0')], [down(PHONE_SKY.night.rest), down(PHONE_SKY.day.rest), '']].forEach((all, i) => all.forEach((paint, n) => { tones[i][n].style.background = paint; }));
+        below.style.background = 'none';
       }
+      // (still: only its own side's there, and nothing to add up. Turning: the day over the night, the dark over both. The sections' colour melts away at its foot, where the two would
+      // add up to more than one: so the night goes from under the day as that is all but whole)
+      tones.forEach(([night, day, dark], i) => {
+        show(night, l.day < 1 ? '' : 'none'); show(day, l.still && !l.day ? 'none' : ''); show(dark, l.still || i === 2 ? 'none' : '');
+        fade(night, i === 1 ? 1 - ease(0.6, 1, l.day) : 1); fade(day, l.day); fade(dark, l.dusk);
+      });
+      const shade = String(+(l.day * (1 - l.dusk)).toFixed(3)); if (foot.style.getPropertyValue('--day') !== shade) foot.style.setProperty('--day', shade);   // (how much shade the footer has behind its words, as that sky is pale at its foot)
+      const base = `rgb(${SECTION[l.side].join(', ')})`; if (document.body.style.background !== base) document.body.style.background = base;   // (only seen where a phone lets the page be pulled past its end)
       if (l.still) { const c = `rgb(${bar[side].map(Math.round).join(', ')})`; if (theme.content !== c) theme.content = c; }   // (the phone's own bar: the nav bar's colour)
     },
   };
