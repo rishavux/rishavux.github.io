@@ -350,27 +350,33 @@ window.heroOptions = async ({ ease, sky, out }) => {
     groups.push({ el: box, of: 0, set: (go) => box.classList.toggle('flowing', go) });
   }
   // the fog over the Bay: a second copy of its picture (already loaded for the arrival) drifting in from the ocean side as it
-  // thickens, then thinning away, over and over. Kept behind Twin Peaks and the city by a mask made of their own pictures,
+  // thickens, then thinning away, over and over. Kept behind Twin Peaks, the city and its hill by a mask of their shapes alone (city.webp, as large as the fog's
+  // picture. Until 2026-12-31 by their own pictures, which have a little of the water round them too: it showed as an outline as the fog thickened, Rishav),
   // set once it first moves (a mask costs the browser while things under it move, so not during the arrival).
   const fog = document.createElement('div'); fog.className = 'fog-drift';
   // (two copies, rolling in turn, so some of it is always on the move: one alone, faint and slow, could not be seen, Rishav)
   for (const later of [false, true]) { const i = new Image(); i.alt = ''; if (later) i.className = 'later'; fog.append(i); }
   life.append(fog);
-  let fogOf = null;   // (whose fog it is: the wide set's, or the phone's day)
+  let fogOf = null, city = null, rolling = false;   // (whose fog it is: the wide set's, or the phone's day; its mask; whether it is to be on the move)
   function fogFrom(set) {
     if (fogOf === set) return;
     fogOf = set; fog.style.cssText = set.boxes.fog;
     [...fog.children].forEach((i) => { i.src = pic(`${set.folder}/fog.webp`); });
-    if (fog.classList.contains('drifting')) fogMask();
+    city = new Image(); city.onload = drift; city.src = pic(`${set.folder}/city.webp`);
+    drift();
   }
   const fogMask = () => {
-    const pics = [`${fogOf.folder}/bay.webp`, `${fogOf.folder}/peaks.webp`].map((u) => `url("${pic(u)}")`);
-    for (const k of ['maskImage', 'webkitMaskImage']) fog.style[k] = ['linear-gradient(#000, #000)', ...pics].join(', ');
-    fog.style.maskComposite = 'subtract, add, add'; fog.style.webkitMaskComposite = 'source-out, source-over, source-over';
-    fog.style.maskRepeat = fog.style.webkitMaskRepeat = 'no-repeat';
-    placeFog();
+    for (const k of ['maskImage', 'webkitMaskImage']) fog.style[k] = `linear-gradient(#000, #000), url("${city.src}")`;
+    fog.style.maskComposite = 'subtract, add'; fog.style.webkitMaskComposite = 'source-out, source-over';
+    fog.style.maskRepeat = fog.style.webkitMaskRepeat = 'no-repeat'; fog.style.maskSize = fog.style.webkitMaskSize = '100% 100%';
   };
-  groups.push({ el: fog, of: 1, waits: true, set: (go) => { go = go && Boolean(fogOf); if (go && !fog.style.maskComposite) fogMask(); fog.classList.toggle('drifting', go); } });
+  // (it only moves once its mask is here: without it, it would roll over the city)
+  function drift() {
+    const go = rolling && Boolean(city?.complete && city.naturalWidth);
+    if (go && !fog.style.maskComposite) fogMask();
+    fog.classList.toggle('drifting', go);
+  }
+  groups.push({ el: fog, of: 1, waits: true, set: (go) => { rolling = go; drift(); } });
   await Promise.all(loads);
   stage.append(lamps, life);
   const warm = make('div', 'warm');   // (over the land)
@@ -612,15 +618,6 @@ window.heroOptions = async ({ ease, sky, out }) => {
   }
 
   // the ferry's way, in % of the hero: in from the right along the near side, then round and round
-  // the fog's mask: Twin Peaks' and the city's pictures, placed in px where they are on the hero, relative to the fog's box
-  function placeFog() {
-    const f = document.querySelector('.life .fog-drift'); if (!f || !f.style.maskComposite) return;
-    const pct = (n) => Object.fromEntries(fogOf.boxes[n].split(';').filter(Boolean).map((kv) => kv.split(':')).map(([k, v]) => [k, parseFloat(v) / 100]));
-    const F = pct('fog'), at = (n) => { const b = pct(n); return [(b.left - F.left) * S.w, (b.top - F.top) * S.full, b.width * S.w, b.height * S.full]; };
-    const [bay, peaks] = ['bay', 'peaks'].map(at);
-    const size = ['100% 100%', `${bay[2]}px ${bay[3]}px`, `${peaks[2]}px ${peaks[3]}px`].join(', '), pos = ['0 0', `${bay[0]}px ${bay[1]}px`, `${peaks[0]}px ${peaks[1]}px`].join(', ');
-    f.style.maskSize = f.style.webkitMaskSize = size; f.style.maskPosition = f.style.webkitMaskPosition = pos;
-  }
   function placeFerry() {
     if (!ferry) return;
     const right = Math.max(100, ((S.view - S.x) / S.w) * 100);   // (the screen's right edge, in % of the hero)
@@ -690,7 +687,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`;
     for (const s of shown) { s.size = {}; for (const n of [...SLIDE.map(([n]) => n), ...LANDMARKS]) if (s.L[n]) s.size[n] = [s.L[n].offsetWidth || 1, s.L[n].offsetHeight || 1]; }
     const roads = `${S.view} ${S.w} ${S.full} ${S.x} ${S.phone}`; if (roads !== placed) { placed = roads; placeCars(); placeFerry(); }   // (not again when only the other side's pictures have come)
-    placeFog(); around();
+    around();
     const now = `${S.view}x${S.w}x${S.h}x${S.top}${sets.wide?.ready}`;
     if (drawnFor !== now) { drawnFor = now; edges(); }
     for (const key of S.phone ? ['night', 'day'] : ['wide']) if (!mirrors[key]?.now) airy(key);

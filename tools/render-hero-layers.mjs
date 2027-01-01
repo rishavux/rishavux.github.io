@@ -255,6 +255,15 @@ try {
     await load(url); await mask('');
     const own = {};
     for (const n of marks) { await run(`only(${JSON.stringify([n])}); ${settle}`); own[n] = await shot(); }
+    // the shapes alone of Twin Peaks, the city and its hill, as large as the fog's picture: what the page keeps its drifting fog behind (hero-options.js, fogMask)
+    if (prev.fog && own.bay) {
+      const cut = await run(`(async () => { const v = Object.fromEntries(${JSON.stringify(prev.fog)}.split(';').filter(Boolean).map((kv) => kv.split(':')).map(([k, x]) => [k, parseFloat(x) / 100]));
+        const W = innerWidth * devicePixelRatio, H = innerHeight * devicePixelRatio, c = new OffscreenCanvas(Math.round(v.width * W), Math.round(v.height * H)), x = c.getContext('2d');
+        for (const b64 of ${JSON.stringify([own.peaks, own.bay].filter(Boolean))}) x.drawImage(await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob()), -Math.round(v.left * W), -Math.round(v.top * H));
+        x.globalCompositeOperation = 'source-in'; x.fillStyle = '#000'; x.fillRect(0, 0, c.width, c.height);
+        const u = new Uint8Array(await (await c.convertToBlob({ type: 'image/webp', quality: 0.9 })).arrayBuffer()); let s = ''; for (let k = 0; k < u.length; k += 32768) s += String.fromCharCode(...u.subarray(k, k + 32768)); return btoa(s); })()`);
+      const buf = Buffer.from(cut, 'base64'); writeFileSync(join(out, 'city.webp'), buf); total += buf.length; console.log('city (the shapes)', Math.round(buf.length / 1024) + ' KB');
+    }
     // the sky behind (the page draws its own, the same)
     await run(`only(['sky']); ${settle}`); const skyShot = await shot();
     // the finished hero, as land is made
