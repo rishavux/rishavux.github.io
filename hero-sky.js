@@ -114,6 +114,11 @@ window.heroSky = ({ ease }) => {
   // Nothing of the hero is cut off before its reflection (Rishav, 2026-12-29), and nothing resized for it: where the whole scene fits on the screen with this much sky still over
   // the summits (WHOLE, a share of the width: the plane's own room), it goes up that far; on lower screens it stays where it is, its foot goes on under the screen's edge, a short scroll
   // away, and the reflection starts from there. (Before, what there was no room for was left out: up to 52 units, 128 on phones on their side, and the reflection began at the cut)
+  // Phones and upright tablets go on further still, down to DEEP units under y 540, in pictures of their own (tools/render-phone.sh, FOOT: the two must be the same): more of the river by night, more
+  // of the bay and its bridge by day, both by as much (Rishav, 2027-01-01: "lessen the sky space for mobile … expanding the river by a bit for the night side and expanding the ocean a bit
+  // (revealing more of the bridge)"). The scene goes up for it, the same share of its own size on every screen, as long as this much sky stays open over the summits (SKY: px, and a
+  // share of the width); what there is no room for is under the screen's foot, a short scroll away. S.span: the height down to MORE, by which the pieces that move are placed
+  const DEEP = 40, SKY = [190, 0.5], PHONE_TOP = 0.352;   // (PHONE_TOP: how far down the hero the phones' summits really are, since they came down on 2026-12-30)
   const MORE = 12, LOWERED = [0.07, 68], AIR = [130, 0.085], EASILY = 40, WHOLE = 0.044;
   const AREA = 0.62, RIDGE = 0.3715, ORBS = 60, SUMMIT = 0.3535, PHONE_SUMMIT = 1 - (1 - 0.244) * FIT;   // SUMMIT: how far down the hero its highest summits reach; (0.31 and 0.292 until 2026-12-30, when the mountains came down for more sky; 0.376 and 0.359 with the sides at 1.01, 0.345 and 0.327 until all of it came down a tad more, later that day) RIDGE: how far down the hero the mountains reach up at its two sides, under the moon and the sun; ORBS: the least sky over them there (px)
   // Sky first (Rishav, 2026-12-29: a heading is to stand in the open sky, and on small tablets and phones on their side the scene left it no room): between the nav bar and
@@ -146,8 +151,10 @@ window.heroSky = ({ ease }) => {
     const full = Math.round((480 + MORE) * unit * dots) / dots, usual = wanted - under - up, down = first ? Math.min(height * FIRST.cut, Math.max(0, nav + least - (foot + usual - full + height * summit))) : 0;   // (down: how much further the scene goes down for that sky)
     const hidden = Math.max(screenHigh() - foot, Math.round((usual + down) / step) * step), top = foot + hidden - full;   // (full: the whole picture's height; hidden: how much of its foot is under the screen's edge, a scroll away)
     // (lap: how far the section below starts over the hero's foot, so no gap can show between them, nor the hero's last row, half sky, as they move)
-    S = { w, x: phone ? 0 : (view - w) / 2, h: foot + hidden, fold: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, full, last: 540 + MORE, top, nav, peak: top + height * summit, ridge: top + height * RIDGE };
+    const deeper = phone ? Math.round((DEEP - MORE) * unit / step) * step : 0, rise = Math.min(deeper, Math.max(0, Math.floor((top + height * PHONE_TOP - nav - Math.max(SKY[0], view * SKY[1])) / step) * step)), head = top - rise;
+    S = { w, x: phone ? 0 : (view - w) / 2, h: head + full + deeper, fold: foot, lap: Math.ceil(2 * dots) / dots, view, phone, height, full: full + deeper, span: full, last: 540 + (phone ? DEEP : MORE), top: head, rise, nav, peak: head + height * summit, summit: head + height * (phone ? PHONE_TOP : summit), ridge: head + height * RIDGE };
     S.u = Math.min(Math.max(phone ? w * FIT : w, 760) / 100, phone ? (S.peak - nav) / 6 : (S.ridge - nav) / 5.5);   // (what the moon and the sun are measured in: never too small on a phone; wide screens: by the mountains under them, lower than the summits)
+    if (phone && S.u > 9) S.u = 9 * (S.u / 9) ** 0.35;   // (tablets: as large as on a phone, all but a little: they grew with the scene, and took the words' room, Rishav, 2027-01-01)
       // peak: where the highest summits reach; last: the hero's own y at its foot; h: where that foot is; fold: and how much of that the screen shows before any scroll
     return S;
   }

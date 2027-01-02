@@ -18,11 +18,11 @@
    Its pictures, rolled 28 to 118 degrees, are one sheet of 36, drawn
    by tools/make-plane-roll.mjs.
 ═══════════════════════════════════════════════════════════ */
-window.PLANE = { width: 0.08, least: 74, over: [-0.001, 0.021], phone: 0.165, from: [0.2, 0.025] };   // (its width, and how far over the summits (on a phone the second), in shares of the hero's width; never narrower than `least` px; its width on a phone, as large as at rest on the opening screen (Rishav, 2026-12-25; it was 0.27, then 0.115), and where it comes from, in shares of the screen's)
+window.PLANE = { width: 0.07, least: 65, over: [-0.011, 0.007], phone: 0.145, tablet: 0.07, from: [0.2, 0.025] };   // (a tad smaller and lower since 2027-01-01 (Rishav), at rest too (--plane-rest in style.css, planeGapWide and planeDrop in script.js); it was 0.08, 74, [-0.001, 0.021] and 0.165. its width, and how far over the summits (on a phone the second), in shares of the hero's width; never narrower than `least` px; its width on a phone, as large as at rest on the opening screen (Rishav, 2026-12-25; it was 0.27, then 0.115), and where it comes from, in shares of the screen's)
 // Where it hovers over the hero, worked out from the sky's own measures alone (hero-sky.js, place()): so it can fly there before the hero's pictures have come (in a very low window, no higher than the nav bar's foot)
 window.planeSpot = (S) => {
   const P = window.PLANE, wide = S.phone ? S.view * P.phone : Math.max(S.w * P.width, P.least), tall = wide / 2.03;
-  return { wide, tall, S, x: (S.view - wide) / 2, y: Math.max(S.nav * 0.8, S.peak - S.w * P.over[+S.phone] - tall) };
+  return { wide, tall, S, x: (S.view - wide) / 2, y: Math.max(S.nav * 0.8, (S.phone && !window.MENU.matches ? S.summit - S.view * P.tablet : S.peak - S.w * P.over[+S.phone]) - tall) };   // (upright tablets: closer over the summits, or it was in the one-liner's way, Rishav, 2027-01-01)
 };
 window.openingPlane = ({ ease }) => {
   const ROLL = { from: 28, step: 90 / 35, across: 6, box: 72 };           // (as in tools/make-plane-roll.mjs; box: a picture's width in metres, the plane's middle in its middle)

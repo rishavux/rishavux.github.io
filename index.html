@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-pictures="757de933">
+<html lang="en" data-pictures="64acf1b2">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -7,9 +7,9 @@
 <meta name="description" content="Rishav Gautam, AI-native product designer — portfolio and case studies." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600&family=Inter:wght@400;500&family=Nunito+Sans:wght@600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400..600&family=Inter:wght@400;500&family=Nunito+Sans:wght@600&display=swap" rel="stylesheet" />
 <meta name="theme-color" content="#10163F" />
-<link rel="stylesheet" href="style.css?v=c9d5e32b" />
+<link rel="stylesheet" href="style.css?v=b4f5178a" />
 <noscript><style>.lockup, .lockup > * { visibility: visible !important; opacity: 1 !important; }</style></noscript>
 </head>
 <body>
@@ -43,10 +43,21 @@
   <div class="nav-glass" id="nav-glass" aria-hidden="true"></div>
 
   <a class="lockup" id="lockup" href="#top" aria-label="Rishav Gautam, AI-Native Product Designer">
-    <img class="lockup-photo" src="images/profile.jpg?v=757de933" alt="" width="1000" height="1000" />
+    <img class="lockup-photo" src="images/profile.jpg?v=64acf1b2" alt="" width="1000" height="1000" />
     <span class="lockup-name">Rishav Gautam</span>
     <span class="lockup-title"><span class="lockup-box" aria-hidden="true"></span>AI-Native Product Designer</span>
   </a>
+
+  <!-- The quick links: off for now (Rishav, 2027-01-01; `links` in script.js). When on, on the opening screen only (placed by script.js): between the title and the plane, LinkedIn first; buttons with their names on wide screens, small tiles on phones and upright tablets.
+       ?links=1 shows the page with them. Their drawings: Feather icons (MIT), thinner lines. YouTube is out until there is a channel to point to (Rishav, 2026-12-31; where its button is kept: CLAUDE.md) -->
+  <nav class="quick" id="quick" aria-label="Elsewhere" hidden>
+    <a class="quick-linkedin" href="https://www.linkedin.com/in/rish510/" target="_blank" rel="noopener" aria-label="LinkedIn (opens in a new tab)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg><span>LinkedIn</span>
+    </a>
+    <a class="quick-github" href="https://github.com/rishavux" target="_blank" rel="noopener" aria-label="GitHub (opens in a new tab)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg><span>GitHub</span>
+    </a>
+  </nav>
 
   <!-- The nav bar: the page's three sections. Hidden at rest; slides in from the right as the
        lockup lands in the corner (script.js). Home plays back to the
@@ -57,9 +68,9 @@
   </button>
   <button type="button" class="side-btn" id="side-btn" aria-label="Show the Bay by day" aria-pressed="false">
     <span class="side-knob" aria-hidden="true">
-      <!-- the astrological glyphs: the moon a crescent, the sun a circle with a dot at its centre -->
-      <svg class="side-moon" viewBox="0 0 24 24"><path d="M6.8 3.6A8.6 8.6 0 1 1 6.8 20.4A10.4 10.4 0 0 0 6.8 3.6Z"/></svg>
-      <svg class="side-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.4"/><circle class="dot" cx="12" cy="12" r="2"/></svg>
+      <!-- the moon and the sun of Nepal's flag (Rishav): a crescent on its back with a disc of 8 rays in it, and a sun of 12. The moon in the proportions the flag's law gives; the sun's rays a little longer (its disc 0.57 of their reach, by law 0.63) -->
+      <svg class="side-moon" viewBox="0 0 24 24"><path d="M2.75 8.15A9.25 9.25 0 0 0 21.25 8.15A9.94 9.94 0 0 1 2.75 8.15ZM16.19 13.54A4.32 4.32 0 0 0 16.32 12.48L17.88 11.31L15.99 10.82L16.99 9.15L15.06 9.42L15.33 7.49L13.65 8.48L13.17 6.6L12 8.15L10.83 6.6L10.35 8.48L8.67 7.49L8.94 9.42L7.01 9.15L8.01 10.82L6.12 11.31L7.68 12.48A4.32 4.32 0 0 0 7.81 13.54A7.95 7.95 0 0 0 16.19 13.54Z"/></svg>
+      <svg class="side-sun" viewBox="0 0 24 24"><path d="M12 3.1L10.69 7.1L7.55 4.29L8.41 8.41L4.29 7.55L7.1 10.69L3.1 12L7.1 13.31L4.29 16.45L8.41 15.59L7.55 19.71L10.69 16.9L12 20.9L13.31 16.9L16.45 19.71L15.59 15.59L19.71 16.45L16.9 13.31L20.9 12L16.9 10.69L19.71 7.55L15.59 8.41L16.45 4.29L13.31 7.1Z"/></svg>
     </span>
   </button>
   <!-- What the switch's two ends are, either side of it on the opening screen (phones); the switch says it to screen readers -->
@@ -98,9 +109,9 @@
   </div>
 </footer>
 
-<script src="hero-sky.js?v=c9d5e32b"></script>
-<script src="plane.js?v=c9d5e32b"></script>
-<script src="script.js?v=c9d5e32b"></script>
+<script src="hero-sky.js?v=b4f5178a"></script>
+<script src="plane.js?v=b4f5178a"></script>
+<script src="script.js?v=b4f5178a"></script>
 <!-- For choosing how Projects looks: only with ?projects=1, 2 or 3 -->
 <script>if (/[?&]projects=/.test(location.search)) document.head.append(Object.assign(document.createElement('script'), { src: `projects-options.js${window.CODE}` }));</script>
 </body>

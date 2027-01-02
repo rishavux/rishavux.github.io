@@ -46,10 +46,12 @@ const SETTINGS = {
   hold: 150,         // px: how far one has to scroll before a section lets go (a finger, 0.7 of it)
   lift: 72,          // px: how far it gives meanwhile, at most
   stays: 1,          // how much of the hero's reflection stays at the top of Projects, once the page is there (Rishav, 2026-12-27: "right now it just disappears in the fold"; 0: none, as before)
-  planeGapWide: 3.2, // the same on wide screens (Rishav, 2026-12-26: "more distance between the title box and the airplane in the desktop view"; it was 2.1)
-planeGap: 2.1,     // on phones, the same, at the least (1: the same as between the photo and the name, as the round arrow has)…
-  planeDrop: 0.45,   // …but as a rule this much of the room between the title and the night/day switch is over the plane, the rest under it (Rishav, 2026-12-27, asked for more space there several times; it was 51 px of 296 on a 375 x 812 phone)
+  planeGapWide: 3.7, // the same on wide screens (a tad lower since 2027-01-01, Rishav; it was 3.2. Rishav, 2026-12-26: "more distance between the title box and the airplane in the desktop view"; it was 2.1)
+  planeGap: 2.1,     // on phones, the same, at the least (1: the same as between the photo and the name, as the round arrow has)…
+  planeDrop: 0.5,    // (0.45 until 2027-01-01: a tad lower, Rishav) …but as a rule this much of the room between the title (or the quick links under it) and the night/day switch is over the plane, the rest under it (Rishav, 2026-12-27, asked for more space there several times; it was 51 px of 296 on a 375 x 812 phone)
   switchUp: 32,      // px, phones: how far the night/day switch sits from the foot of the opening screen
+  links: 0,          // the quick links (LinkedIn, GitHub), between the title and the plane: 0, not there (Rishav, 2027-01-01: "remove the links entirely for now"); 1, there (?links=1 shows the page with them)
+  linksUnder: 1,     // how far the links stand under the title (1: as far as the name under the photo)
   raise: 0.08,       // then the whole group sits this much higher (share of the screen's height)
 };
 new URLSearchParams(location.search).forEach((v, k) => {
@@ -70,8 +72,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const title = lockup.querySelector('.lockup-title'), box = title.querySelector('.lockup-box');
   const button = document.getElementById('scroll-btn');
   const nav = document.getElementById('site-nav');
-  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), words = document.getElementById('side-words'), glass = document.getElementById('nav-glass');
+  const menuBtn = document.getElementById('menu-btn'), sideBtn = document.getElementById('side-btn'), words = document.getElementById('side-words'), glass = document.getElementById('nav-glass'), links = document.getElementById('quick');
   const scene = document.getElementById('scene'), below = scene.querySelector('.below'), next = document.getElementById('next'), foot = document.getElementById('contact');
+  links.hidden = !SETTINGS.links; document.documentElement.classList.toggle('quick-links', !links.hidden);
   const phone = window.ONE_SIDE, menu = window.MENU;     // (hero-sky.js) upright phones and tablets: the switch, one side at a time; the narrower of them: the menu button
 
   // The menu (phones only): the button opens and closes the
@@ -133,15 +136,23 @@ document.addEventListener('DOMContentLoaded', () => {
     // the arrow. Then the whole group is raised a little.
     lockup.style.top = '';
     const gapPN = name.getBoundingClientRect().top - photo.getBoundingClientRect().bottom;
-    // The arrow stands under the title as far as the name under the photo; the plane further down (Rishav), as far as there is room for it and its nod
-    const spare = room - 32 - lockup.offsetHeight - gapPN - button.offsetHeight - (flyer ? flyer.nod(button.offsetWidth) : 0);
+    // The arrow stands under the title as far as the name under the photo; the plane further down (Rishav), as far as there is room for it and its nod. The quick links
+    // stand between the two (Rishav, 2026-12-31), and the plane as much lower
+    const nod = flyer ? flyer.nod(button.offsetWidth) : 0, NEAR = Math.min(18, gapPN), EDGE = Math.min(16, gapPN);   // (NEAR: the plane is never closer to the links; EDGE: nor to the screen's edge)
+    const between = links.hidden ? 0 : gapPN * SETTINGS.linksUnder + links.offsetHeight;   // (the links, and the room over them)
+    const spare = room - 32 - lockup.offsetHeight - gapPN - button.offsetHeight - nod;
     let under = gapPN + (flyer ? Math.max(0, Math.min(spare, gapPN * ((phone.matches ? SETTINGS.planeGap : SETTINGS.planeGapWide) - 1))) : 0);
+    const groupH = lockup.offsetHeight + under + button.offsetHeight;
+    sideH = sideBtn.offsetHeight;
+    const sideTop = screenHigh() - SETTINGS.switchUp - sideH;
     if (SETTINGS.centre) {
-      const groupH = lockup.offsetHeight + under + button.offsetHeight;
       const centred = Math.max(16, (room - groupH) / 2);
-      const top = Math.max(16, Math.min(centred, 40), centred - SETTINGS.raise * room);   // (raised, but not to within 40px of the edge where there is room: Rishav)
+      let top = Math.max(16, Math.min(centred, 40), centred - SETTINGS.raise * room);   // (raised, but not to within 40px of the edge where there is room: Rishav)
+      // (with the links: the photo, the name and the title stay where they were without them, but in a low window)
+      if (between) top = Math.max(EDGE, Math.min(top, (phone.matches ? sideTop - NEAR : room - EDGE) - lockup.offsetHeight - between - button.offsetHeight - nod - NEAR));
       lockup.style.top = `${top}px`;
     }
+    if (between) under = between + Math.max(NEAR, Math.min(under, room - lockup.offsetTop - lockup.offsetHeight - between - button.offsetHeight - nod - EDGE));
     const P = photo.getBoundingClientRect();
     const N = name.getBoundingClientRect();
     const T = title.getBoundingClientRect();
@@ -190,20 +201,22 @@ document.addEventListener('DOMContentLoaded', () => {
     // The arrow sits under the title at rest.
     button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
 
-    navH = (menu.matches ? menuBtn : nav).offsetHeight; sideH = sideBtn.offsetHeight; slideBy = px('--nav-slide');
+    navH = (menu.matches ? menuBtn : nav).offsetHeight; slideBy = px('--nav-slide');
     // Phones: on the opening screen the switch stands at the foot of the screen, in the middle (Rishav). In a window too low
     // for it to fit under the arrow there, at the right margin instead.
-    const sideTop = screenHigh() - SETTINGS.switchUp - sideH, fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
+    const fits = button.getBoundingClientRect().bottom + 16 <= sideTop;
     if (flyer && phone.matches && fits) {   // (the plane further down, in the room there is; the photo, the name and the title stay where they are)
-      under = Math.max(under, SETTINGS.planeDrop * (sideTop - T.bottom - button.offsetHeight));
+      under = Math.max(under, between + SETTINGS.planeDrop * (sideTop - T.bottom - between - button.offsetHeight));
       button.style.transform = `translate(${restN.x - button.offsetWidth / 2}px, ${T.bottom + under}px)`;
     }
+    m.links = { x: restN.x - links.offsetWidth / 2, y: T.bottom + between - links.offsetHeight };
     m.side = { x: fits ? (S.view - sideBtn.offsetWidth) / 2 - sideBtn.offsetLeft : S.view - px('--dock-side') - sideBtn.offsetWidth - sideBtn.offsetLeft, y: sideTop - sideBtn.offsetTop };
     // …and docked, beside the menu button, level with the photo's centre, 16 px from its bars; on a tablet, before the links, as far from them as they are from each other
     m.beside = { x: (menu.matches ? menuBtn.offsetLeft + 11 - 16 : nav.offsetLeft - px('--nav-gap')) - sideBtn.offsetWidth - sideBtn.offsetLeft, y: dockP.y - sideH / 2 - sideBtn.offsetTop };
     m.words = { x: (S.view - words.offsetWidth) / 2, y: sideTop + (sideH - words.offsetHeight) / 2 }; words.classList.toggle('alone', !fits);   // (its two words, either side; at the margin there is no room for them)
     const behind = (x, y, w, h) => [x - 4, y - 3, x + w + 4, y + h + 3].map(Math.round);
-    heavens?.layout(!phone.matches ? [behind(N.left, N.top, N.width, N.height), behind(T.left, T.top, T.width, T.height)] : [behind(T.left, T.top, T.width, T.height), ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])]);
+    const tiles = links.hidden ? [] : [behind(m.links.x, m.links.y, links.offsetWidth, links.offsetHeight)];
+    heavens?.layout(!phone.matches ? [behind(N.left, N.top, N.width, N.height), behind(T.left, T.top, T.width, T.height), ...tiles] : [behind(T.left, T.top, T.width, T.height), ...tiles, ...(fits ? [behind(m.words.x, sideTop + 4, words.offsetWidth, sideH - 8)] : [])]);
     if (hero?.layout(rough)) left = true;
     if (flyer) { flyer.light(dark()); flyer.layout({ x: restN.x, y: T.bottom + under + button.offsetHeight / 2, long: button.offsetWidth }, SETTINGS.hero ? window.planeSpot(S) : null); }
     if (air) fly(air.way, air.at);
@@ -311,7 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // The nav bar (or, on phones, the menu button) can only be reached once docked.
     const other = menu.matches ? nav : menuBtn;
     if (other.style.transform) other.style.transform = other.style.opacity = '';
-    inert(menuBtn, p < 1); inert(words, p > 0); inert(sideBtn, p > 0 && p < 1);
+    inert(menuBtn, p < 1); inert(words, p > 0); inert(links, p > 0); inert(sideBtn, p > 0 && p < 1);
     document.body.classList.toggle('is-docked', p >= 1);
     if (p < 1 || !menu.matches) setMenu(false); else inert(nav, !document.body.classList.contains('menu-open'));
     button.style.pointerEvents = p > 0 ? 'none' : 'auto';
@@ -338,6 +351,8 @@ document.addEventListener('DOMContentLoaded', () => {
       // the switch (phones): slides down off the foot of the screen as the scroll starts, and comes in beside the menu button, with it
       [sideBtn, p < 0.4 ? `translate(${m.side.x.toFixed(3)}px, ${(m.side.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)` : `translate(${(m.beside.x + slideBy * (1 - arrive)).toFixed(3)}px, ${m.beside.y.toFixed(3)}px)`, p < 0.26 ? 1 : p < 0.4 ? READY : Math.max(READY, arrive)],
       [words, `translate(${m.words.x.toFixed(3)}px, ${(m.words.y + ease(0, 0.26, p) * (SETTINGS.switchUp + sideH + 14)).toFixed(3)}px)`, p < 0.26 ? 1 : READY],
+      // the quick links rise a little, with the title, and are gone before the plane turns
+      ...(links.hidden ? [] : [[links, `translate(${m.links.x.toFixed(3)}px, ${(m.links.y - ease(0, 0.28, p) * 16).toFixed(3)}px)`, Math.max(READY, 1 - ease(0, 0.26, p))]]),
       [button, button.style.transform, 1 - ease(0, 0.04, p)],
     ];
   }

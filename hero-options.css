@@ -63,26 +63,18 @@
 .plane.hovering i, .plane.hovering b, .plane.hovering .trail s { animation-play-state: running; }
 @keyframes plane-floats { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15%); } }
 @keyframes plane-tilts { 0%, 100% { transform: rotate(0); } 50% { transform: translateX(2%) rotate(-1.8deg); } }
-/* The line in the sky, centred on the screen between the moon and the sun (on a phone, under the one that shows) */
-.tagline {
-  position: fixed; left: 0; width: 100vw; top: 0;
-  margin: 0; padding: 0 12vw; text-align: center; color: #fff;
-  font-size: clamp(20px, 2.35vw, 40px); line-height: 1.25; letter-spacing: 0.01em;
-  text-shadow: 0 1px 18px rgb(16 22 63 / 0.55), 0 0 2px rgb(16 22 63 / 0.25);
-  pointer-events: none; will-change: transform, opacity;
+/* The one-liner in the open sky (hero-options.js, LINE: its words, its size and where it stands). --glow: 1, by night, white and glowing; 0, by day, a faded, cloudy white */
+.tagline { position: fixed; left: 0; top: 0; width: 100%; height: 0; margin: 0; white-space: nowrap; font-family: var(--font-display); font-weight: var(--plain, 450); line-height: 1.34; letter-spacing: var(--apart, 0.03em); opacity: 0.0019; pointer-events: none; will-change: opacity; }
+.tagline > span { position: absolute; left: 0; top: 0; width: 100%; height: 1.34em; }
+.tagline > span > span { position: absolute; left: 0; top: 0; visibility: hidden; will-change: transform; }   /* (its place across: translate, hero-options.js) */
+/* a reel: its words one over the other, in a window as wide as the screen with a soft upper and lower edge */
+.tagline .reel { font-weight: var(--bold, 600); padding-bottom: 0.1em; -webkit-mask: linear-gradient(transparent, #000 0.24em, #000 calc(100% - 0.2em), transparent); mask: linear-gradient(transparent, #000 0.24em, #000 calc(100% - 0.2em), transparent); }
+/* --tint: its colour; --night, --day: how firm it is by each; --shine: how strong its glow (LINE) */
+.tagline > span > span {
+  color: rgb(var(--tint, 255 255 255) / calc(var(--day, 0.9) + (var(--night, 0.8) - var(--day, 0.9)) * var(--glow, 1)));
+  text-shadow: 0 0 0.06em rgb(var(--halo, 255 255 255) / calc(0.26 * var(--shine, 0.4) * var(--glow, 1))), 0 0 0.34em rgb(var(--halo, 208 219 255) / calc(0.5 * var(--shine, 0.4) * var(--glow, 1))), 0 0 1em rgb(var(--halo, 160 182 255) / calc(0.5 * var(--shine, 0.4) * var(--glow, 1))),
+    0 0.02em 0.5em rgb(16 62 160 / calc(0.42 * (1 - var(--glow, 1))));
 }
-.tagline span { display: block; }
-.tagline[data-font="1"] { font-family: 'Instrument Serif', serif; font-style: italic; font-size: clamp(22px, 2.6vw, 44px); }
-.tagline[data-font="2"] { font-family: 'Cormorant Garamond', serif; font-style: italic; font-weight: 500; font-size: clamp(22px, 2.6vw, 44px); }
-.tagline[data-font="3"] { font-family: 'Playfair Display', serif; font-style: italic; }
-.tagline[data-font="4"] { font-family: 'Dancing Script', cursive; font-weight: 500; font-size: clamp(22px, 2.7vw, 46px); }
-@media (max-width: 640px) { .tagline { padding: 0 9vw; } .tagline span { display: inline; } }
-
-/* the font picker (only with ?font= in the address; delete it once chosen) */
-.font-picker { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: rgb(16 22 63 / 0.86); }
-.font-picker button { min-height: 34px; padding: 0 13px; border: 0; border-radius: 999px; background: none; color: #fff; font-size: 15px; white-space: nowrap; cursor: pointer; }
-.font-picker button[aria-pressed="true"] { background: #fff; color: #10163F; }
-@media (max-width: 640px) { .font-picker { flex-wrap: wrap; justify-content: center; width: calc(100vw - 24px); border-radius: 18px; } }
 
 /* ── Life in the finished hero (hero-options.js): each piece placed like the layers; .moving while it may move ── */
 .stage .life { left: 0; top: 0; width: 100%; height: 100%; }

@@ -55,8 +55,11 @@
   --dock-tuck:   1px;       /* how far the title's box tucks in under the name, docked */
   --dock-box-x:  9px;       /* that box docked: the room beside its words, and over and under them */
   --dock-box-y:  3px;
-  --plane-rest:  clamp(54px, max(6.9vw, 64px), min(12vh, 140px));   /* the plane that is the arrow, at rest: its wings, tip to tip (its length is 0.74 of it: plane.js, short).
+  --plane-rest:  clamp(48px, max(6.05vw, 56px), min(10.5vh, 123px));   /* the plane that is the arrow, at rest: its wings, tip to tip (its length is 0.74 of it: plane.js, short).
                                  Close to its size over the hero, which is 8 % of the screen's width, so it is one plane before and after the scroll (Rishav); on phones the same, below */
+
+  --quick:       44px;      /* the quick links: how tall each is, and how far apart */
+  --quick-gap:   14px;
 
   /* ── Nav bar (slides in as the lockup docks) ──────── */
   --nav-size:    15px;
@@ -151,8 +154,9 @@ a { color: inherit; text-decoration: none; }
 
 /* Nothing shows until script.js has put it in its place (.set): before that the photo stood 5 to 60 px too high, the switch and the arrow in the top left corner. Then they
    fade in, the name and the title with their own letters (.lettered): in another font first, they changed width when it came */
-body:not(.set) :is(.lockup, .scroll-btn, .side-btn, .flyer), body:not(.lettered) .side-words { visibility: hidden !important; }
-.lockup-photo { animation: comes-in 0.5s ease-out; }
+body:not(.set) :is(.lockup, .scroll-btn, .side-btn, .flyer, .quick), body:not(.lettered) :is(.side-words, .quick) { visibility: hidden !important; }
+body:not(.lettered) .quick a { animation: none; }   /* (they fade in once they have their letters) */
+.lockup-photo, .quick a { animation: comes-in 0.5s ease-out; }
 .lockup-name, .lockup-title { transition: opacity 0.5s ease-out; }
 body:not(.lettered) :is(.lockup-name, .lockup-title) { opacity: 0; }
 @keyframes comes-in { from { opacity: 0; } }
@@ -332,6 +336,37 @@ body { background: #0B0F2C; }   /* the next section's colour */
 }
 @media (prefers-reduced-motion: reduce) { .flyer.diving i, .flyer.diving .trail s { animation: none; } }
 
+/* ── The quick links ── (Rishav, 2026-12-31: between the title and the plane; on wide screens buttons with their names, on phones and upright tablets small tiles; after the title's box, "but it cannot be an exact copy of that. something more refined")
+   Of that box they keep the hairline and the glass. Each stands on its own, rounder; its glass is tinted, in the dusk's violet on wide screens and the sky's own blue on
+   phones, so the white lines and the names read over both (the names at 4.5:1 or more; a grey smoke turned muddy over the orange); and its edge catches the light from above and lets it go round the sides. */
+.quick { position: fixed; left: 0; top: 0; z-index: 11; display: flex; gap: var(--quick-gap); will-change: transform, opacity; }
+.quick[hidden] { display: none; }   /* (off: SETTINGS.links) */
+.quick a {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 9px; width: var(--quick); height: var(--quick); border-radius: calc(var(--quick) * 0.3); color: #fff;
+  background: rgb(58 48 152 / 0.6) linear-gradient(160deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.02) 70%); box-shadow: 0 6px 20px rgb(40 24 100 / 0.16);
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.35s ease, box-shadow 0.35s ease; -webkit-tap-highlight-color: transparent;
+}
+.quick a::before {   /* the edge */
+  content: ''; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none; opacity: 0.8; transition: opacity 0.35s ease;
+  background: linear-gradient(165deg, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.2) 42%, rgb(255 255 255 / 0.1) 62%, rgb(255 255 255 / 0.38));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.quick a::after { content: ''; position: absolute; inset: calc(var(--quick-gap) / -2); }   /* (a little room round it for a finger) */
+.quick svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+.quick-linkedin svg { width: 19px; height: 19px; translate: 0 -0.5px; }
+.quick span { display: none; font: 600 15px/1 var(--font-title); letter-spacing: 0.01em; white-space: nowrap; }
+@media (min-width: 480px) and (min-height: 481px) and (orientation: landscape), (min-width: 1101px) and (min-height: 481px) {   /* wide screens: with their names (not a phone on its side) */
+  .quick a { width: auto; padding: 0 18px 0 15px; }
+  .quick span { display: block; }
+}
+@media (hover: hover) {
+  .quick a:hover { transform: translateY(-2px); background-color: rgb(58 48 152 / 0.78); box-shadow: 0 10px 26px rgb(40 24 100 / 0.26); }
+  .quick a:hover::before { opacity: 1; }
+}
+@media (max-width: 479px), (max-width: 1100px) and (orientation: portrait) { .quick a { background-color: rgb(10 44 150 / 0.3); box-shadow: 0 6px 18px rgb(8 20 90 / 0.14); } }   /* (upright phones and tablets: over the plain night or the plain day) */
+.quick a:active { transform: scale(0.96); transition-duration: 0.12s; }
+.quick a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
 /* small screens: the name and its photo smaller (up to 640 px, though from 480 the links stand beside them) */
 @media (max-width: 640px) {
   :root {
@@ -355,6 +390,10 @@ body { background: #0B0F2C; }   /* the next section's colour */
 }
 @media (max-width: 344px) { :root { --dock-side: 12px; --dock-gap: 8px; --title-dock: 10.5px; --photo-dock: 46px; } }   /* (the smallest phones: the docked title clears the switch) */
 @media (max-height: 460px) { :root { --photo-rest: 160px; } }   /* (a phone on its side: room for the title's box) */
+/* with the quick links, low windows: the photo as large as leaves room for the title's box, the links and the plane */
+@media (max-height: 500px) and (min-width: 480px) { :root.quick-links { --photo-rest: clamp(72px, 100vh - 310px, 190px); --photo-rest: clamp(72px, 100svh - 310px, 190px); } }
+@media (max-height: 460px) { :root.quick-links { --photo-rest: 128px; } }
+@media (max-height: 460px) and (min-width: 480px) { :root.quick-links { --photo-rest: clamp(72px, 100vh - 266px, 160px); --photo-rest: clamp(72px, 100svh - 266px, 160px); --rest-space: 12px; --quick: 36px; } }
 /* …and a slim nav bar there, 64 px of a screen of 330 to 430 (it was 114): the sky needs the room more (Rishav, 2026-12-29) */
 @media (max-height: 480px) and (min-width: 480px) {
   :root { --photo-dock: 42px; --name-dock: 19px; --title-dock: 11px; --dock-top: 11px; --dock-gap: 9px; --dock-tuck: 0px; --dock-box-x: 6px; --dock-box-y: 2px; }
@@ -415,8 +454,7 @@ body { background: #0B0F2C; }   /* the next section's colour */
     transition: transform 0.45s cubic-bezier(0.65, 0, 0.35, 1);
   }
   .side-btn[aria-pressed="true"] .side-knob { transform: translateX(22px); color: #B8780A; }
-  .side-knob svg { grid-area: 1 / 1; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; transition: opacity 0.3s ease; }
-  .side-sun .dot { fill: currentColor; stroke: none; }
+  .side-knob svg { grid-area: 1 / 1; width: 18px; height: 18px; fill: currentColor; transition: opacity 0.3s ease; }   /* (13 to 14 px of it drawn on, so that they don't crowd the knob: Rishav) */
   .side-btn[aria-pressed="true"] .side-moon, .side-btn[aria-pressed="false"] .side-sun { opacity: 0; }
   .side-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   /* its two words, on the opening screen only: white both, the one that is on brighter and with a slight glow (Rishav, 2026-12-25). They move with it, and take a tap too */

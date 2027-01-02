@@ -32,28 +32,6 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const lockup = document.getElementById('lockup'), scene = document.getElementById('scene');
   const make = (tag, cls) => { const el = document.createElement(tag); el.className = cls; el.style.visibility = 'hidden'; scene.append(el); return el; };   // hidden until everything is ready
 
-  // the line in the sky, between the moon and the sun (Rishav). Off for now (Rishav, 2026-12-21: later):
-  // ?font=1–4 shows it, in one of four styles, with a picker; its fonts load only then
-  const asked = new URLSearchParams(location.search).get('font');
-  const line = asked === null ? document.createElement('p') : make('p', 'tagline');
-  if (asked !== null) {
-    const f = document.createElement('link'); f.rel = 'stylesheet';
-    f.href = 'https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@1&family=Cormorant+Garamond:ital,wght@1,500&family=Playfair+Display:ital,wght@1,400&family=Dancing+Script:wght@500&display=swap';
-    document.head.append(f);
-  }
-  line.innerHTML = '<span>a creative designer at the intersection of</span> <span>intelligence, behavior, &amp; culture</span>';
-  const FONTS = ['Instrument Serif', 'Cormorant Garamond', 'Playfair Display', 'Dancing Script'];
-  const setFont = (n) => { line.dataset.font = String(n); };
-  setFont(Math.min(4, Math.max(1, +asked || 1)));
-  if (asked !== null) {
-    const picker = document.createElement('div'); picker.className = 'font-picker'; picker.setAttribute('role', 'group'); picker.setAttribute('aria-label', 'Font');
-    FONTS.forEach((f, i) => {
-      const b = document.createElement('button'); b.type = 'button'; b.textContent = f; b.style.fontFamily = `'${f}'`;
-      b.onclick = () => { setFont(i + 1); [...picker.children].forEach((c, k) => c.setAttribute('aria-pressed', String(k === i))); const u = new URL(location); u.searchParams.set('font', i + 1); history.replaceState(null, '', u); };
-      b.setAttribute('aria-pressed', String(i + 1 === +line.dataset.font)); picker.append(b);
-    });
-    document.body.append(picker);
-  }
   const stars = make('canvas', 'stars'), more = make('canvas', 'stars'), orbs = ['moon', 'sun'].map((n) => { const el = make('div', `orb ${n}`); el.innerHTML = `<i class="halo"></i><i class="glow"></i>${n === 'sun' ? '<i class="low"></i>' : ''}`; return el; }), low = orbs[1].querySelector('.low'), halo = orbs[1].querySelector('.halo');
 
   /* ── The stars, the moon and the sun ── The stars are out on the opening screen already, so they wait for no picture. The moon and the sun belong to the hero
@@ -88,11 +66,11 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const dot = (c, x, y, d, o) => { if (o < 0.04) return; c.fillStyle = `rgba(255,255,255,${o})`; c.beginPath(); c.arc(x, y, d / 2, 0, 7); c.fill(); };
     let a = 7; const rnd = () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
     const each = S.phone ? (S.view < 480 ? 420 : 5.7 * u * u) : Math.max(620, 7.4 * u * u), count = Math.round(w * all / each), high = S.phone ? count : Math.round(w * h / each);   // (larger stars, on a larger screen, further apart)
-    const named = lockup.querySelector('.lockup-name').offsetWidth * 0.75 + 110;
+    const named = lockup.querySelector('.lockup-name').offsetWidth * 0.75 + 110, lined = face ? lineAt(0).boxes : [];   // (lined: nor behind the one-liner)
     for (let i = 0; i < count; i++) {
       const x = rnd() * w, y = i < high ? rnd() * (S.phone ? all : h) : h + rnd() * (all - h), bright = rnd() < 0.045;
       const d = (bright ? 0.2 + rnd() * 0.08 : 0.07 + rnd() ** 3 * 0.18) * u, whole = (0.35 + rnd() * 0.65) * (S.phone ? 1 : 1 - ease(...STARS, x / w)), o = y > h ? 0 : whole * (1 - 0.7 * (y / h) ** 3);   // (fewer to be seen low down, through more air)
-      const kept = !(y < S.nav && x < named) && !moons.some((p) => Math.hypot(x - p.x, y - p.y) < u * 2.2);   // (none where the moon will be: on the opening screen, without it, they are there)
+      const kept = !(y < S.nav && x < named) && !moons.some((p) => Math.hypot(x - p.x, y - p.y) < u * 2.2) && !lined.some(([l, t, r, b]) => x > l - 5 && x < r + 5 && y > t && y < b);   // (none where the moon will be: on the opening screen, without it, they are there)
       if (opens && clear.some(([l, t, r, b]) => x > l && x < r && y > t && y < b)) continue;
       if (kept) dot(g, x, y, d, o);
       if (opens) dot(m, x, y, d, whole - (kept ? o : 0));
@@ -102,12 +80,12 @@ window.heroOptions = async ({ ease, sky, out }) => {
     clear = words; S = sky.place();
     // the moon and sun: the same height, in the open sky between the nav bar and the summits (not too low on a tall screen)
     const u = S.u, r = u * 2.4;
-    const high = Math.max(S.nav + r, S.nav + Math.min((S.peak - S.nav) * 0.46, S.h * 0.16)), y = S.phone ? hang(high) : high;
+    const high = Math.max(S.nav + r, S.nav + Math.min((S.peak + S.rise - S.nav) * 0.46, S.h * 0.16)), y = S.phone ? hang(high) : high;
     spots = S.phone ? [0, 1].map((i) => round(i, 0)) : [{ x: S.view * 0.065, y }, { x: S.view * 0.935, y }]; spots.u = u; spots.y = y;
     orbs.forEach((el) => { el.style.setProperty('--u', `${u}px`); el.style.zIndex = S.x ? 1 : ''; });   // (over the melting ends, where there are any)
     // (the sun's glow keeps clear of the nav links: where it hangs close under them, as in a wide, low window, it draws in, so they stay easy to read)
     orbs[1].style.setProperty('--spread', S.phone ? 9.5 : Math.min(9.5, Math.max(4.5, (y - S.nav / 2) / (u * 4.8) * trial('spread', 4.2))).toFixed(2));
-    const now = `${S.view}x${S.w}x${S.h}x${S.top}x${screenHigh()}${clear}`;
+    const now = `${S.view}x${S.w}x${S.h}x${S.top}x${screenHigh()}${clear}${face}`;
     if (starred !== now) { starred = now; drawStars(u); }
   }
   // How they set, and rise (phones): on one oval, round the middle of the screen, in step (Rishav, 2026-12-29: "moving circularly. the arch should be circular and
@@ -115,18 +93,21 @@ window.heroOptions = async ({ ease, sky, out }) => {
   // inside it. It was a true circle with its foot behind the mountains in the middle, so both came and went at nearly the same spot; now it is still wide where it
   // meets the mountains, one far to the left, one far to the right (Rishav, 2026-12-30: "keep the circular arch but … more oval so that they both aren't coming out /
   // going in from and to the same spot").
-  // Where they rest is as before, on the circle through SPOT (share of the screen's width, from its side), GROW times as large as it need be, its foot FOOT of the way
-  // down the hero; CLEAR: the least there is between them and the side of the screen (px). The oval goes through there and over the mountains (MEETS of the way down the
-  // hero) at SETS (share of the width, from its side), and at its widest is OUT of the way from the resting place to the side; UNDER: how much further down they go, out of sight (their own sizes)
-  const WHEEL = { spot: 0.2, grow: trial('grow', 1.15), foot: 0.46, clear: 4, sets: trial('sets', 0.15), out: trial('out', 0.85), meets: trial('meets', 0.44), under: trial('under', 1.6) };
+  // Where they rest. Phones: high, beside the one-liner, on the circle through SPOT (share of the screen's width, from its side), GROW times as large as it need be, its foot
+  // FOOT of the way down the hero (Rishav, 2027-01-01: "bring back the placement of moon", after an evening low over the mountains: where it was before the scene went up by S.rise for more water). Upright tablets: low, OVER (share of the
+  // width) clear of the mountains' tops under them (RIDGE: how far down the hero those are, under the moon and under the sun), so that the one-liner's two rows have the whole
+  // width over them. The oval goes through there and over the mountains (MEETS of the way down the hero) at SETS (share of the width, from its side), and at its widest is OUT
+  // of the way from the resting place to the side; CLEAR: the least there is between them and the side of the screen (px); UNDER: how much further down they go, out of sight (their own sizes)
+  const WHEEL = { spot: 0.2, grow: trial('grow', 1.15), foot: 0.46, over: trial('over', 0.075), ridge: [0.417, 0.388], clear: 4, sets: trial('sets', 0.15), out: trial('out', 0.85), meets: trial('meets', 0.44), under: trial('under', 1.6) };
   let wheel = null;
-  function hang(y) {   // (y: how high they would like to rest; where the circle would then be wider than the screen, it is smaller, and they rest a little lower)
-    const half = S.view * (0.5 - WHEEL.spot), foot = S.top + S.height * WHEEL.foot, tall = foot - y, most = S.view / 2 - 2.4 * S.u - WHEEL.clear;
-    const r = Math.min(most, WHEEL.grow * (half * half + tall * tall) / (2 * tall)), up = Math.max(0, Math.min(foot - r - y, Math.sqrt(Math.max(0, r * r - half * half))));
-    const rests = { x: Math.sqrt(r * r - up * up), y: foot - r - up }, sets = { x: Math.min(most, S.view * (0.5 - WHEEL.sets)), y: S.top + S.height * WHEEL.meets };
+  function hang(y) {   // (y: how high a phone's would like to rest; where the circle would then be wider than the screen, it is smaller, and they rest a little lower)
+    const u = S.u, half = S.view * (0.5 - WHEEL.spot), most = S.view / 2 - 2.4 * u - WHEEL.clear, top = (i) => S.top + S.height * WHEEL.ridge[i];
+    const foot = S.top + S.rise + S.height * WHEEL.foot, tall = foot - y, r = Math.min(most, WHEEL.grow * (half * half + tall * tall) / (2 * tall)), up = Math.max(0, Math.min(foot - r - y, Math.sqrt(Math.max(0, r * r - half * half))));
+    const rests = window.MENU.matches ? { x: Math.sqrt(r * r - up * up), y: foot - r - up } : { x: half, y: Math.min(top(0) - 1.9 * u, top(1) - 2.4 * u) - S.view * WHEEL.over };
+    const sets = { x: Math.min(most, S.view * (0.5 - WHEEL.sets)), y: S.top + S.height * WHEEL.meets };
     const wide = Math.max(rests.x, sets.x) + (most - Math.max(rests.x, sets.x)) * WHEEL.out, over = Math.acos(rests.x / wide), under = Math.acos(sets.x / wide);
     const high = (sets.y - rests.y) / (Math.sin(over) + Math.sin(under)), mid = rests.y + high * Math.sin(over);
-    wheel = { x: S.view / 2, y: mid, wide, high, rest: over, deep: Math.asin(Math.min(0.98, (sets.y + 2.4 * S.u * WHEEL.under - mid) / high)) };
+    wheel = { x: S.view / 2, y: mid, wide, high, rest: over, deep: Math.asin(Math.min(0.98, (sets.y + 2.4 * u * WHEEL.under - mid) / high)) };
     return rests.y;
   }
   function round(i, set) { const a = wheel.rest - (wheel.rest + wheel.deep) * set; return { x: wheel.x + [-1, 1][i] * wheel.wide * Math.cos(a), y: wheel.y - wheel.high * Math.sin(a) }; }
@@ -145,10 +126,138 @@ window.heroOptions = async ({ ease, sky, out }) => {
     });
   }
   // what comes up to the nav bar first as the page moves on, its top and its size, for the bar's glass (script.js): the moon or the sun; on wide screens, without them, the plane
+  // or, higher than they are, the one-liner
   const orb = () => {
+    if (stood && !(S.phone && window.MENU.matches)) return { top: stood.y, size: 60 };
     if (!S.phone && !ORBS) return { top: S.peak - S.w * 0.055, size: 60 };
-    const r = (S.phone && !sky.light().side ? 1.9 : 2.4) * spots.u; return { top: spots.y - r, size: r * 2 }; };
+    const r = (S.phone && !sky.light().side ? 1.9 : 2.4) * spots.u; return { top: Math.min(spots.y - r, stood ? stood.y : Infinity), size: r * 2 }; };
   loads[0].then(() => out?.({ layout: layoutSky, render: renderSky, orb }));
+
+  /* ── The one-liner, in the open sky over the plane ── (Rishav, 2027-01-01)
+     "I design … … for ….", all in one size, in the name's font, white: glowing a little by night, faded, cloudy, into the day. The words that change, a little bolder, are reels, like a
+     slot machine's: the old one rolls out of its window as the new one rolls in behind it, up or down. Three reels: what kind, what, and for whom.
+     Wide screens: one line, each sentence in the middle. Upright tablets: two rows, in the middle too. Phones: four rows ("I design / intuitive interfaces / for / emerging brands."),
+     their left ends in line, beside the moon by night and beside the sun by day. When a new word is longer or shorter, what stands beside it glides over as the reel turns, so that the sentence stays where it belongs.
+     It comes slowly and softly, once the landmarks are coming up; it fades away when the switch is pressed, and back as the other light is nearly in its place. */
+  const LINE = {
+    on: 1,            // 1: there; 0: not there (?line=0 shows the page without it)
+    first: ['creative solutions', 'distinct identities', 'intuitive journeys', 'clear structures', 'clean interfaces', 'intuitive interfaces'],
+    second: ['tangled user experiences.', 'emerging brands.', 'ambiguous products.', 'scattered information.', 'crowded screens.'],
+    // which go together, one after the other (Rishav: "allow that to happen … a lot of them are interchangeable"): first and second phrase. Only pairs that make sense: no "distinct
+    // identities for crowded screens". In an order in which the sentence's length changes little from one to the next
+    turns: [[6, 2], [6, 5], [5, 5], [1, 5], [4, 3], [3, 4], [3, 1], [1, 1], [4, 1], [4, 4], [5, 4], [3, 3], [2, 3], [2, 2], [1, 2], [5, 2]],
+    stays: 2500, roll: 1000, after: 90,   // ms: how long a pair stands; how long a word takes to roll; and how long each reel waits for the one before it
+    from: 2,          // s into the arrival
+    back: 0.28,       // how much of the turn from night to day is still to come as it returns
+    word: 1700, next: 120, leave: 1000,   // ms: a word's coming, how long after the one before it, and all of them going (680, 60 and 240 at first: "super fast", Rishav)
+    plain: 450, bold: 600,   // the weight of the words that stay, and of the reels: as much as the name's, no more
+    apart: 0.03,      // letter-spacing, in its own size
+    white: [226, 233, 255],  // by night, a little of the moon's light in it (by day: white)
+    night: 0.84, day: 0.92, halo: 0.45,   // how firm the words are by night and by day, and how strong their glow by night (1, 0.97 and 1 at first: "competing too much with the bottom", Rishav)
+    // its size, at most, of the room's width (between the margins), of its height (from the nav bar to what hovers under it) and in px; and where its middle is in that room
+    wide: { across: 1, fills: 0.56, most: 96, at: 0.47 }, tablet: { across: 1, fills: 0.3, most: 76, at: 0.48 }, 
+    // (phones: of the screen's width too; GAP: how far from the moon or the sun, in the screen's width, CLEAR: from the plane under it, in its own size)
+    phone: { fills: 0.165, most: 40, size: 0.066, gap: 0.038, clear: 0.5 },
+  };
+  const asked = new URLSearchParams(location.search), only = +asked.get('say'); if (asked.has('line')) LINE.on = asked.get('line') !== '0' ? 1 : 0;   // (?say=1 to 16: that pair alone, to look at)
+  const line = make('p', 'tagline'), ruler = document.createElement('canvas').getContext('2d');
+  // its five parts, in order: "I design", what kind, what, "for", for whom. TURNS: for each pair, which of its words each part shows
+  const PARTS = [['I design'], ...[0, 1].map((k) => [...new Set(LINE.first.map((t) => t.split(' ')[k]))]), ['for'], LINE.second], REELS = [1, 2, 4];
+  const TURNS = LINE.turns.map(([a, b]) => { const [kind, what] = LINE.first[a - 1].split(' '); return [0, PARTS[1].indexOf(kind), PARTS[2].indexOf(what), 0, b - 1]; });
+  line.innerHTML = PARTS.map((t, i) => `<span class="${REELS.includes(i) ? 'reel' : 'still'}">${t.map((w) => `<span>${w}</span>`).join('')}</span>`).join(' ');
+  line.setAttribute('aria-hidden', 'true');
+  for (const [k, v] of [['plain', LINE.plain], ['bold', LINE.bold], ['apart', `${LINE.apart}em`], ['night', LINE.night], ['day', LINE.day], ['shine', LINE.halo]]) line.style.setProperty(`--${k}`, v);
+  const parts = [...line.children].map((e) => ({ e, words: [...e.children] }));
+  let face = null, widths = [], said = false, going = false, first = Math.max(0, Math.min(TURNS.length, only) - 1), now = first, rolls = 0, tidies = 0, stood = null;   // (widths: of each word, in the line's size; now: the pair it is at; stood: where it was last laid out, lineAt())
+  const turnAt = (n) => TURNS[n % TURNS.length];
+  async function write() {
+    const font = (weight, size) => `${weight} ${size}px "Baloo 2", system-ui, sans-serif`;   // (the name's own font, in index.html: one file holds every weight)
+    await Promise.all([LINE.plain, LINE.bold].map((w) => document.fonts.load(font(w, 40)))).catch(() => {});
+    widths = PARTS.map((t, i) => { ruler.font = font(REELS.includes(i) ? LINE.bold : LINE.plain, 100); return t.map((w) => ruler.measureText(w).width / 100 + (w.length - 1) * LINE.apart); }); face = true;
+  }
+  if (LINE.on) {
+    const written = write();
+    loads.push(Promise.race([written, new Promise((r) => setTimeout(r, 1500))]));   // (never holds the hero up for long)
+    written.then(() => { if (S.view) { placeLine(); stand(); } });
+  } else line.remove();   // (nor is its font asked for, and the stars keep their places)
+  // where it stands: its size, its rows (which parts, and their top), where each word of a pair starts (at()), and a box round each row, as wide as the widest needs.
+  // In hero-options.css too: PITCH, line-height
+  const GAP = 0.27 + LINE.apart, PITCH = 1.34;
+  function lineAt(side) {   // (side: on a phone, 0 beside the moon, 1 beside the sun)
+    const css = getComputedStyle(document.documentElement), px = (v) => parseFloat(css.getPropertyValue(v)), over = window.planeSpot(S), M = px('--dock-side'), head = S.nav - px('--dock-top');   // (head: the docked photo's foot)
+    const kind = !S.phone ? 'wide' : window.MENU.matches ? 'phone' : 'tablet', K = LINE[kind], rows = { wide: [[0, 1, 2, 3, 4]], tablet: [[0, 1, 2], [3, 4]], phone: [[0], [1, 2], [3], [4]] }[kind];
+    const foot = Math.min(over.y - over.tall * 0.15, kind === 'tablet' ? spots.y - 2.4 * spots.u : Infinity);   // (the plane floats up by 0.15 of its height; the moon and the sun)
+    const long = (turn, row) => row.reduce((sum, p) => sum + widths[p][turn[p]], 0) + (row.length - 1) * GAP, widest = rows.map((row) => Math.max(...TURNS.map((t) => long(t, row)))), W = Math.max(...widest), dots = devicePixelRatio || 1;
+    let size, y, start;
+    if (kind === 'phone') {
+      // (the same size by night and by day: what the narrower of the two places has room for)
+      const after = spots[0].x + 1.9 * spots.u + S.view * K.gap, before = spots[1].x - 2.4 * spots.u - S.view * K.gap;
+      size = Math.max(14, Math.min((S.view - M - after) / W, (before - M) / W, (foot - head) * K.fills, S.view * K.size, K.most));
+      const tall = rows.length * PITCH * size; y = Math.round(Math.max(head + 0.1 * size, Math.min(spots.y - tall / 2, foot - K.clear * size - tall)));
+      // (by day the longest ending, where it stands lower than the sun, may reach to right under its edge, so that the rows stand nearer to it)
+      const under = y + (rows.length - 0.85) * PITCH * size > spots[1].y + 2.4 * spots.u, left = side ? Math.min(before - Math.max(...widest.slice(0, -1)) * size, before + (under ? S.view * K.gap : 0) - W * size) : after; start = () => left;
+    } else {
+      size = Math.max(14, Math.min((S.view - 2 * M) * K.across / W, (foot - head) * K.fills, K.most));
+      y = Math.round(Math.max(head + 0.1 * size, head + (foot - head) * K.at - rows.length * PITCH * size / 2)); start = (w) => (S.view - w * size) / 2;
+    }
+    const high = size * PITCH;
+    const at = (turn) => { const xs = []; for (const row of rows) { let x = start(long(turn, row)); for (const p of row) { xs[p] = Math.round(x * dots) / dots; x += (widths[p][turn[p]] + GAP) * size; } } return xs; };
+    return { size, y, high, rows, at, boxes: rows.map((_, i) => [start(widest[i]), y + i * high, start(widest[i]) + widest[i] * size, y + (i + 1) * high]) };
+  }
+  function placeLine() {
+    if (!face) return;
+    stood = lineAt(S.phone ? sky.side() : 0); const { size, y, high, rows } = stood;
+    line.style.cssText += `;visibility:visible;font-size:${size.toFixed(2)}px;top:${y}px`;
+    rows.forEach((row, i) => row.forEach((p) => { parts[p].e.style.top = `${(i * high).toFixed(1)}px`; }));
+  }
+  // how much a word glows at x: on a phone all, or none; on wide screens less and less into the day
+  function shade(el, x) {
+    const g = S.phone ? 1 - sky.side() : 1 - ease(0.26, 0.74, x / S.view);
+    el.style.setProperty('--glow', g.toFixed(3)); el.style.setProperty('--tint', LINE.white.map((n) => Math.round(255 + (n - 255) * g)).join(' '));
+  }
+  // at rest: each part's word in its place; and the one that comes next just outside its window, its letters ready
+  const way = (turn, p) => ((turn + (p === 4)) % 2 ? 1 : -1);   // (1: the reel turns up, the next word from below; -1: down)
+  const off = (way) => `translateY(${way * 1.5}em)`;
+  function stand() {
+    if (!stood) return;
+    const turn = turnAt(now), next = turnAt(now + 1), xs = stood.at(turn), then = stood.at(next), more = MOTION && !only;
+    parts.forEach(({ words }, p) => words.forEach((w, i) => {
+      for (const a of w.getAnimations()) a.cancel();
+      const here = i === turn[p], waits = !here && more && i === next[p];
+      w.style.visibility = here || waits ? 'visible' : ''; w.style.translate = `${xs[p]}px`; w.style.transform = waits ? off(way(now + 1, p)) : ''; w.setAttribute('aria-hidden', String(!here));
+      if (here || waits) shade(w, (here ? xs : then)[p] + widths[p][i] * stood.size / 2);
+    }));
+  }
+  const wait = (ms) => { clearTimeout(rolls); if (MOTION && !only) rolls = setTimeout(roll, ms); };
+  function roll() {
+    if (!said) return;
+    if (document.hidden || line.getBoundingClientRect().bottom < 0) { wait(600); return; }   // (out of sight: it waits)
+    const was = turnAt(now), turn = turnAt(now + 1); now = (now + 1) % TURNS.length;
+    const from = stood.at(was), to = stood.at(turn), how = { duration: LINE.roll, easing: 'cubic-bezier(0.6, 0, 0.15, 1)', fill: 'both' }; let late = 0;
+    const glides = (w, p) => { if (from[p] !== to[p]) w.animate([{ translate: `${from[p]}px` }, { translate: `${to[p]}px` }], how); };   // (a reel moves as one: the old word and the new keep their left ends in line)
+    parts.forEach(({ words }, p) => {
+      const old = words[was[p]], next = words[turn[p]], up = way(now, p); glides(old, p); if (old === next) return;
+      glides(next, p); const rolls = { ...how, delay: late }; late += LINE.after;
+      old.animate([{ transform: 'none' }, { transform: off(-up) }], rolls); next.animate([{ transform: off(up) }, { transform: 'none' }], rolls);
+      old.setAttribute('aria-hidden', 'true'); next.setAttribute('aria-hidden', 'false');
+    });
+    const over = LINE.roll + late; clearTimeout(tidies); tidies = setTimeout(stand, over + 40); wait(over + LINE.stays);
+  }
+  let spoke = 0;   // (the side it was last set for)
+  function speak(on) {
+    if (!LINE.on || (on && !stood)) return;
+    const side = S.phone ? sky.side() : 0;
+    if (said === on) { if (on && spoke !== side) { spoke = side; placeLine(); stand(); } return; } said = on;   // (spoke: set for the other side still, where the switch turns it all at once: reduced motion)
+    const shows = +getComputedStyle(line).opacity; for (const a of line.getAnimations()) a.cancel();
+    line.setAttribute('aria-hidden', String(!on));
+    if (!on) { clearTimeout(rolls); line.style.opacity = String(READY); if (MOTION) line.animate([{ opacity: shows }, { opacity: READY }], { duration: LINE.leave, easing: 'cubic-bezier(0.4, 0, 0.4, 1)' }); return; }   // (all but invisible, so its letters are ready)
+    line.style.opacity = '1';
+    if (MOTION && shows > 0.05 && spoke === side) { line.animate([{ opacity: shows }, { opacity: 1 }], { duration: LINE.leave, easing: 'ease-out' }); wait(LINE.stays); return; }   // (called back before it had gone: from where it was)
+    spoke = side; clearTimeout(tidies); placeLine(); stand();
+    // (they came out of a blur too, at first: on a phone that cost ten frames or more at every turn, 2027-01-01)
+    if (MOTION) parts.forEach(({ words }, p) => words[turnAt(now)[p]].animate([{ opacity: 0, transform: 'translateY(0.22em)' }, { opacity: 1, transform: 'none' }], { duration: LINE.word, delay: p * 1.6 * LINE.next, easing: 'cubic-bezier(0.35, 0, 0.25, 1)', fill: 'backwards' }));
+    wait(LINE.word + 6 * LINE.next + LINE.stays);
+  }
 
   // the hero's pieces, back to front (tools/render-hero-layers.mjs)
   // Wide screens: one set, both sides (small screens, one half the size). Phones: a set for each side, the one asked for first, the other
@@ -199,7 +308,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
      Only movement and fading, so the browser never redraws them (the graphics card moves them); it all waits for the
      arrival to end and stops whenever it can't be seen. Reduced motion, or ?motion=0: they stand still. ── */
   const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches && new URLSearchParams(location.search).get('motion') !== '0';
-  const [lamps, life] = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'life'; return e; });   // (Kathmandu's: the pyre; the Bay's: the cars, the ferry, the fog)
+  const [lamps, life, mist] = [0, 1, 1].map(() => { const e = document.createElement('div'); e.className = 'life'; return e; });   // (Kathmandu's: the pyre; the Bay's: the cars, the ferry; and the fog, placed by its own picture, which on phones goes further down: S.span)
   const groups = [];   // each a group that moves together: the element whose being on screen lets it, and how to start or stop it
   let traffic = null, ferry = null;
   const WAKE = 6;   // (the pieces of the ferry's wake)
@@ -244,14 +353,19 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const sparks = box(P.sparks, 'pyre-sparks');
     svg(P.sparks, 'pyre-spark', sparks); if (MOTION) svg(P.sparks, 'pyre-spark later', sparks);
     groups.push({ el: base, of: 0, set: (go) => lamps.classList.toggle('moving', go) });
-    if (A.river) river(A.river);
+    if (A.river) { S = sky.place(); river(A.river); groups.push({ el: base, of: 0, set: (go) => bagmati.box.classList.toggle('flowing', go) }); }
     // the Bay Bridge's traffic: tiny cars on its top deck, five lanes, all one way, off to San Francisco, as on the real bridge (Rishav, 2026-12-26;
     // they ran both ways), at a steady speed (so slower to the eye far off), each lane a little faster or slower than the next, fading
     // behind the towers' legs and top boxes and into the distance at the city's end. Placed in layout() (they move by px).
     if (A.traffic) {
-      const T = A.traffic, road = document.createElement('div'); road.className = 'traffic'; life.append(road);
+      const road = document.createElement('div'); road.className = 'traffic'; life.append(road);
+      traffic = { near: A.traffic, far: A.trafficDeep || A.traffic, road, T: null, cars: [] };   // (far: phones, whose picture shows more of the road)
+      groups.push({ el: road.appendChild(Object.assign(document.createElement('i'), { className: 'traffic-spot' })), of: 1, set: (go) => traffic.cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });   // (where the road is, to know when it's on screen)
+    }
+    traffic && (traffic.drive = (T) => {
+      if (traffic.T === T) return; const { road } = traffic, spot = road.firstChild, going = traffic.cars.some((c) => c.anim?.playState === 'running');
+      traffic.cars.forEach((c) => { c.anim?.cancel(); c.el.remove(); });
       const xs = T.lanes.flatMap((l) => l.keys.map((k) => k[1])), ys = T.lanes.flatMap((l) => l.keys.map((k) => k[2]));
-      const spot = document.createElement('i'); spot.className = 'traffic-spot'; road.append(spot);   // (where the road is, to know when it's on screen)
       spot.style.cssText = `left:${Math.min(...xs)}%;top:${Math.min(...ys)}%;width:${Math.max(...xs) - Math.min(...xs)}%;height:${Math.max(0, Math.min(100, Math.max(...ys)) - Math.min(...ys))}%`;
       let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
       const COLOURS = ['#f6f5f0', '#d4d8de', '#f6f5f0', '#c93a30', '#e8e1d0', '#5d84c4', '#f6f5f0', '#b9bec6', '#e9b949'];   // (light, mostly, to show on the dark road)
@@ -263,9 +377,8 @@ window.heroOptions = async ({ ease, sky, out }) => {
           road.append(el); cars.push({ el, lane, duration: 64000 * T.metres / 3240 / PACE[i], phase: (c + rnd() * 0.7) / n, anim: null });
         }
       });
-      traffic = { T, cars };
-      groups.push({ el: spot, of: 1, set: (go) => cars.forEach((c) => (go ? c.anim?.play() : c.anim?.pause())) });
-    }
+      Object.assign(traffic, { T, cars, going });
+    });
     // the ferry: once the hero has arrived it comes in from off the right edge and crosses the near water in a straight line
     // and under the Bay Bridge; a little later the next one comes in from the right. Its wake trails
     // behind it, its reflection is in the same drawing. The path is in px, made in placeFerry().
@@ -298,8 +411,11 @@ window.heroOptions = async ({ ease, sky, out }) => {
     }
     return Promise.all(pics);   // (ready before the hero is)
   }));
-  function river({ top, lit }) {
-    const R = RIVER, W = R.tile, deep = (100 - top) * 4.92, H = deep * R.run, box = document.createElement('div'); box.className = 'river';
+  let bagmati = null;   // (the river as last drawn: what it was drawn from, its box, and how far down it runs)
+  function river(from) {
+    const run = S.phone ? Math.max(RIVER.run, (100 * S.full / S.span - from.top) / (100 - from.top) + RIVER.run - 1) : RIVER.run, { top, lit } = from;   // (on phones it goes further down: S.full)
+    if (bagmati && Math.abs(bagmati.run - run) < 0.02) return;
+    const R = { ...RIVER, run }, W = R.tile, deep = (100 - top) * 4.92, H = deep * R.run, box = document.createElement('div'); box.className = 'river';
     box.style.cssText = `left:0;top:${top}%;width:${R.width * 100}%;height:${(100 - top) * R.run}%`;
     let seed = 67; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647), n = (v) => +v.toFixed(2);
     // (as the hero draws them, water.js: a curved crest, fine at the steps, longer and fuller toward us; once more a tile to the left where it runs over the tile's end)
@@ -330,7 +446,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
       for (const at of [x - W, x, x + W]) { const c = `<ellipse cx="${n(at)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}"/>`; if (i % 2) pale += c; else dark += c; }
     }
     strip(box, `<filter id="s" x="-20%" y="-60%" width="140%" height="220%"><feGaussianBlur stdDeviation="6 .9"/></filter><g filter="url(#s)"><g fill="#8b9bea" opacity=".17">${pale}</g><g fill="#04061c" opacity=".3">${dark}</g></g>`, R.patches);
-    for (const [from, to, gap, speed] of [[0.06, 0.34, 1.9, R.far], [0.34, 0.74, 2.6, R.middle], [0.74, R.run, 3.3, R.near]]) {
+    for (const [from, to, gap, speed] of [[0.06, 0.34, 1.9, R.far], [0.34, 0.74, 2.6, R.middle], [0.74, Math.min(R.run, 2), 3.3, R.near], ...(R.run > 2 ? [[2, R.run, 4.2, R.near * 1.35]] : [])]) {
       const [hi, lo] = rows(from, to, gap);
       strip(box, `<path d="${lo}" fill="#04061c" opacity=".42"/><path d="${hi}" fill="#a3b2f4" opacity=".36"/>`, speed);
     }
@@ -339,15 +455,15 @@ window.heroOptions = async ({ ease, sky, out }) => {
       const g = document.createElement('div'), at = lit.filter((l) => l[2] === what); g.className = 'river-lit';
       const paths = at.map(([x, w], i) => { const X = x / R.width, half = Math.max(1.1, w * 0.8) / R.width; return `linear-gradient(90deg, transparent ${n(X - half)}%, rgb(0 0 0 / ${what === 'moon' || i < 2 ? 1 : 0.5}) ${n(X)}%, transparent ${n(X + half)}%)`; }).join(', ');
       g.style.maskImage = g.style.webkitMaskImage = paths; box.append(g);
-      for (const [from, to, gap, speed] of [[0.05, 0.5, 1.7, R.far * 1.15], [0.5, 1.25, 2.4, R.middle * 1.15]]) {
+      for (const [from, to, gap, speed] of [[0.05, 0.5, 1.7, R.far * 1.15], [0.5, 1.25, 2.4, R.middle * 1.15], ...(R.run > 2 ? [[1.25, R.run - 0.9, 3.6, R.near * 1.15]] : [])]) {
         const [hi] = rows(from, to, gap, 3.2, 0.62);
         strip(g, `<path d="${hi}" fill="${what === 'moon' ? '#e3e9ff' : '#ffb25e'}" opacity=".8"/>`, speed);
       }
     }
-    box.style.maskImage = box.style.webkitMaskImage = `linear-gradient(90deg, #000 ${R.fade[0]}%, rgb(0 0 0 / .5) ${(R.fade[0] + R.fade[1]) / 2}%, transparent ${R.fade[1]}%), linear-gradient(#000 ${n(100 / R.run)}%, transparent)`;
+    box.style.maskImage = box.style.webkitMaskImage = `linear-gradient(90deg, #000 ${R.fade[0]}%, rgb(0 0 0 / .5) ${(R.fade[0] + R.fade[1]) / 2}%, transparent ${R.fade[1]}%), linear-gradient(#000 ${n(100 * (1 - (RIVER.run - 1) / R.run))}%, transparent)`;
     box.style.maskComposite = 'intersect'; box.style.webkitMaskComposite = 'source-in';
-    lamps.prepend(box);
-    groups.push({ el: box, of: 0, set: (go) => box.classList.toggle('flowing', go) });
+    const flows = bagmati?.box.classList.contains('flowing'); bagmati?.box.remove(); lamps.prepend(box); box.classList.toggle('flowing', Boolean(flows));
+    bagmati = { from, box, run };
   }
   // the fog over the Bay: a second copy of its picture (already loaded for the arrival) drifting in from the ocean side as it
   // thickens, then thinning away, over and over. Kept behind Twin Peaks, the city and its hill by a mask of their shapes alone (city.webp, as large as the fog's
@@ -356,7 +472,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   const fog = document.createElement('div'); fog.className = 'fog-drift';
   // (two copies, rolling in turn, so some of it is always on the move: one alone, faint and slow, could not be seen, Rishav)
   for (const later of [false, true]) { const i = new Image(); i.alt = ''; if (later) i.className = 'later'; fog.append(i); }
-  life.append(fog);
+  mist.append(fog);
   let fogOf = null, city = null, rolling = false;   // (whose fog it is: the wide set's, or the phone's day; its mask; whether it is to be on the move)
   function fogFrom(set) {
     if (fogOf === set) return;
@@ -378,7 +494,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   }
   groups.push({ el: fog, of: 1, waits: true, set: (go) => { rolling = go; drift(); } });
   await Promise.all(loads);
-  stage.append(lamps, life);
+  stage.append(lamps, mist, life);
   const warm = make('div', 'warm');   // (over the land)
   // the plane (Rishav, 2026-12-22), for their own way from Kathmandu to San Francisco. It glides in from over Kathmandu as the landmarks come, then
   // hovers in the middle of the screen, a little over the two ranges' summits. Drawn by ../migration-hero/tools/make-plane.mjs, in two lights:
@@ -580,7 +696,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     for (let key; (key = (S.phone ? [sky.light().side ? 'day' : 'night', 'night', 'day'] : ['wide']).find((n) => shown.includes(sets[n]) && mirrors[n]?.now !== sized()));) { mirrors[key] ||= {}; await mirror(key); }
     reflect.on = false;
   }
-  if (!MOTION) for (const e of [lamps, life]) e.classList.add('still');
+  if (!MOTION) for (const e of [lamps, life, mist]) e.classList.add('still');
   // moving only while it can be seen: the arrival over, its piece on screen (a phone shows one side), the page in front
   const seen = new Map();
   const watch = new IntersectionObserver((list) => { list.forEach((e) => seen.set(e.target, e.isIntersecting)); moving(); });
@@ -599,6 +715,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
   // the cars' paths, in px for this size of the hero (each keeps its place along its lane when the size changes)
   function placeCars() {
     if (!traffic) return;
+    traffic.drive(S.phone ? traffic.far : traffic.near);
     const { T, cars } = traffic, rad = Math.PI / 180, B = 20;   // (B: a car's box in px before it is shaped)
     const SIZE = 2.4;   // (true to size they are about a pixel: larger, to be seen at all)
     const len = (T.car.len / 100) * S.w * SIZE, wid = (T.car.wid / 100) * S.w * SIZE;
@@ -606,15 +723,16 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const frames = new Map();
     for (const lane of T.lanes) frames.set(lane, lane.keys.map(([offset, x, y, s, o]) => {
       const a = (ux * len * s) / B, b = (uy * len * s) / B, c = (vx * wid * s) / B, d = (vy * wid * s) / B;
-      const X = (x / 100) * S.w, Y = (y / 100) * S.full;
+      const X = (x / 100) * S.w, Y = (y / 100) * S.span;
       return { offset, opacity: o, transform: `matrix(${a}, ${b}, ${c}, ${d}, ${X - (a + c) * B / 2}, ${Y - (b + d) * B / 2})` };
     }));
     for (const car of cars) {
       const { duration } = car, at = car.anim ? car.anim.currentTime : car.phase * duration, was = car.anim && car.anim.playState === 'running';
       car.anim?.cancel();
       car.anim = car.el.animate(frames.get(car.lane), { duration, iterations: Infinity, easing: 'linear' });
-      car.anim.currentTime = at; if (!was) car.anim.pause();
+      car.anim.currentTime = at; if (!was && !traffic.going) car.anim.pause();
     }
+    traffic.going = false;
   }
 
   // the ferry's way, in % of the hero: in from the right along the near side, then round and round
@@ -638,7 +756,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     const ahead = hx - parseFloat(F.box.match(/left:([\d.]+)/)[1]);
     const start = MOTION ? (W.from - (right - W.enter + ahead)) / W.speed : (W.from - hx) / W.speed;
     for (const q of parts) {
-      if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - FERRY_BOX.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - FERRY_BOX.top) / 100) * S.full - 3}px`; }
+      if (q.wake !== undefined) { q.el.style.width = '54px'; q.el.style.height = '6px'; q.el.style.left = `${((hx - FERRY_BOX.left) / 100) * S.w - 27}px`; q.el.style.top = `${((hy - FERRY_BOX.top) / 100) * S.span - 3}px`; }
       const keys = times.map((t) => ({ offset: t / loop, ...frame(at(t), q) }));
       const was = q.anim, running = was && was.playState === 'running', time = was ? was.currentTime : mod(start - lag(q)) * 1000;
       was?.cancel();
@@ -671,7 +789,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
     flies = window.planeSpot(S); const { wide, tall } = flies;
     plane.style.width = `${wide}px`; plane.style.height = `${tall}px`; if (S.phone && !nightPlane.src) nightPlane.src = pic('images/hero/plane-night.svg');
     plane.style.setProperty('--m', `${(wide / 64.83).toFixed(3)}px`);
-    line.style.top = `${((S.phone ? spots.y + spots.u * 3.8 : S.nav) + flies.y) / 2}px`;   // in the open sky over the plane: under the nav bar, or on a phone, under the moon or sun
+    if (said || !line.style.fontSize) { placeLine(); clearTimeout(tidies); stand(); }
   }
   // rough: the window is still being dragged: the whole hero as it stands, and its reflection, are only made larger or smaller; true if they were
   let laid = null, placed = '';   // (what it was last laid out for; and the cars' and the ferry's ways)
@@ -684,9 +802,9 @@ window.heroOptions = async ({ ease, sky, out }) => {
       around(); return true;
     }
     laid = S; stage.style.scale = ''; choose();
-    stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`;
+    stage.style.left = `${S.x}px`; stage.style.top = `${S.top}px`; stage.style.width = `${S.w}px`; stage.style.height = `${S.full}px`; for (const e of [lamps, life]) e.style.height = `${S.span}px`;
     for (const s of shown) { s.size = {}; for (const n of [...SLIDE.map(([n]) => n), ...LANDMARKS]) if (s.L[n]) s.size[n] = [s.L[n].offsetWidth || 1, s.L[n].offsetHeight || 1]; }
-    const roads = `${S.view} ${S.w} ${S.full} ${S.x} ${S.phone}`; if (roads !== placed) { placed = roads; placeCars(); placeFerry(); }   // (not again when only the other side's pictures have come)
+    const roads = `${S.view} ${S.w} ${S.full} ${S.x} ${S.phone}`; if (roads !== placed) { placed = roads; placeCars(); placeFerry(); if (bagmati) river(bagmati.from); }   // (not again when only the other side's pictures have come)
     around();
     const now = `${S.view}x${S.w}x${S.h}x${S.top}${sets.wide?.ready}`;
     if (drawnFor !== now) { drawnFor = now; edges(); }
@@ -712,6 +830,7 @@ window.heroOptions = async ({ ease, sky, out }) => {
 
   function render(q) {
     if (q > 0) warming = false;
+    if (q !== last) going = q < last;   // (on the way back to the opening screen)
     last = q;
     const t = q * LONG, l = S.phone ? sky.light() : null;
     // the handover, from the pieces to the finished hero (Rishav: the lights, the shadows, the reflections and the middle's haze settled
@@ -777,13 +896,13 @@ window.heroOptions = async ({ ease, sky, out }) => {
       });
       put(L.land, 'none', done ? 1 : q > 0 || warming ? Math.max(READY, over) : 0);   // (all but invisible from the first, so a large screen has it ready in time)
     }
-    // the line, as the landmarks emerge: fading in and settling
-    const said = ease(COME + 0.05, COME + 1.05, t);
-    put(line, `translate(0, calc(-50% + ${(1 - said) * 10}px))`, Math.max(READY, said));
+    // the one-liner, as the landmarks emerge; on a phone not while one side turns into the other
+    if (q === 0 && !said) now = first;
+    speak(q > 0 && !going && t >= LINE.from && (!l || Math.abs(sky.turn() - sky.side()) < LINE.back));
     // the life (the pyre and its firelight, the cars, the ferry) comes with the landmarks and rises with them, rather than with the finished
     // (phones: the side not on show stands off the screen, and still: moving())
     // hero at the end: its light settles with everything else's (Rishav). (All but invisible even at rest, so the browser has its pieces ready.)
-    [lamps, life].forEach((el, i) => put(el, `translate(${l?.still && l.side !== i ? (i ? 0 : -S.w) : i ? -pan : 0}px, ${EDGE ? 0 : (1 - up) * 0.07 * S.height}px)`, Math.max(READY, came * (l ? l.life[i] : 1))));
+    [lamps, life, mist].forEach((el, n) => { const i = Math.min(1, n); put(el, `translate(${l?.still && l.side !== i ? (i ? 0 : -S.w) : i ? -pan : 0}px, ${EDGE ? 0 : (1 - up) * 0.07 * S.height}px)`, Math.max(READY, came * (l ? l.life[i] : 1))); });
     const flown = glide(COME, COME + 1.8, t);
     if (aloft !== null) put(plane, `translate(${flies.x}px, ${flies.y}px)`, aloft ? 1 : READY);   // (it flies here from the opening screen, where it is the arrow: plane.js)
     else put(plane, `translate(${flies.x - (1 - flown) * S.view * PLANE.from[0]}px, ${flies.y + (1 - flown) * S.view * PLANE.from[1]}px)`, Math.max(READY, ease(COME, COME + 0.7, t)));

@@ -6,6 +6,7 @@
 //        layers; the finished hero is drawn without them. The pyre (glow, smoke, platform, flames, wood, sparks), the Bay Bridge's
 //        lanes and the ferry.) Since 2026-12-21 the layers and land are rendered with the ferry left out, which
 //        the page sails itself: give them <hero url>?ferry.hidden=1; the ambient export needs the plain url.
+//        (FOOT=40 before that, without SIDE: the bridge's road as far down as the phones' pictures show it, `trafficDeep`, put into the same file)
 //        node render-hero-layers.mjs <hero url>?ferry.hidden=1 images/hero 3 bridge   (bridge.webp: the Bay Bridge's near tower, road and cables, for the ferry to pass behind:
 //        FERRY_BOX and BRIDGE in hero-options.js. The second tower is left out: the ferry passes in front of it)
 //        node render-hero-layers.mjs <hero url>?ferry.hidden=1 <out folder> <2|1> context   (run after the layers, into the same folder: the
@@ -30,9 +31,10 @@ const SIDE = process.env.SIDE || '';
 const OWN = { night: ['annapurna', 'hills1', 'hills2', 'hills3', 'water', 'swayambhu', 'night'], day: ['shasta', 'diablo', 'yosemite', 'water', 'fog', 'peaks', 'bay'] }[SIDE];
 const CLIP = { night: 'linear-gradient(to right, #000 46%, transparent 46%)', day: 'linear-gradient(to right, transparent 54%, #000 54%)' }[SIDE] || '';
 const ours = (list) => (OWN ? list.filter((n) => OWN.includes(n)) : list);
-const [asked, out, dpr = '2', want, quality = 86] = process.argv.slice(2), url = SIDE ? `${asked}${asked.includes('?') ? '&' : '?'}${PHONE_QUERY}` : asked;   // (quality: the landmarks', made in context)
+const [asked, out, dpr = '2', want, quality = 86] = process.argv.slice(2), deep = process.env.FOOT ? `${asked}${asked.includes('?') ? '&' : '?'}foot=${process.env.FOOT}` : asked, url = SIDE ? `${deep}${deep.includes('?') ? '&' : '?'}${PHONE_QUERY}` : deep;   // (quality: the landmarks', made in context)
 mkdirSync(out, { recursive: true });
-const H = 492;   // 540 minus the 60-unit sky crop plus the 12-unit waterfront extension. Keep divisible by BANDS.
+const UNDER = +process.env.FOOT || 12;   // (how far under y 540 the picture goes, in the hero's units; phones' and upright tablets' go further: tools/render-phone.sh, and DEEP in hero-sky.js)
+const H = 480 + UNDER;   // 540 minus the 60-unit sky crop plus the 12-unit waterfront extension. Keep divisible by BANDS.
 const profile = mkdtempSync(join(tmpdir(), 'hero-'));
 // (each browser gets a free port from the system and writes it into its own folder: a random one could be another run's, and then both drew in the same page)
 const port = () => { try { return readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]; } catch { return 1; } };
@@ -237,8 +239,11 @@ try {
       return { traffic, ferry, river, pyre: { glow: piece([glow], glow.outerHTML, 2), smoke: piece([smoke], smoke.outerHTML, 10), base: piece(base, html(base), 3), flames: piece(flames, html(flames), 4), front: piece(front, html(front), 3), sparks: piece(sparks, html(sparks), 3) } };
     })()`);
     if (pieces.ferry) console.log('ferry', Math.round(pieces.ferry.svg.length / 1024) + ' KB', pieces.ferry.box, 'at', pieces.ferry.at, 'px', pieces.ferry.px);
-    const text = JSON.stringify(pieces);
-    writeFileSync(join(out, 'ambient.json'), text); total += text.length;
+    // (with FOOT, only the bridge's road, as far down as the phones' pictures show it, for their cars, is put into the ambient.json that is there; its heights in % of the usual picture, as everything else's. Without, what FOOT made stays)
+    const at = join(out, 'ambient.json'); let was = {}; try { was = JSON.parse(readFileSync(at, 'utf8')); } catch {}
+    if (process.env.FOOT) for (const l of pieces.traffic.lanes) for (const k of l.keys) k[2] = +(k[2] * H / 492).toFixed(3);
+    const text = JSON.stringify(process.env.FOOT ? { ...was, trafficDeep: pieces.traffic } : { ...pieces, ...(was.trafficDeep && { trafficDeep: was.trafficDeep }) });
+    writeFileSync(at, text); total += text.length;
     for (const [k, v] of Object.entries(pieces.pyre)) console.log('pyre', k, Math.round(v.svg.length / 1024) + ' KB', v.box);
     if (pieces.traffic) console.log('traffic', JSON.stringify(pieces.traffic.car), pieces.traffic.metres + ' m', pieces.traffic.lanes.map((l) => l.keys.length + ' keys, ' + l.hidden + ' hidden').join('; '));
   } else if (want === 'context') {
